@@ -223,7 +223,9 @@ function editProduct(id, bc) {
   <label>Stok sayı<input id="f-st" type="number" inputmode="numeric" step="1" min="0" value="${p.stock}"></label>
   <label class="chk"><input type="checkbox" id="f-q" ${p.quick ? 'checked' : ''}> ⚡ Sürətli satışda həmişə göstər</label>
   <div class="row2">${id ? `<button class="btn er" onclick="delProduct('${id}')">Sil</button>` : '<button class="btn gh" onclick="closeModal()">Ləğv et</button>'}<button class="btn" onclick="saveProduct('${id || ''}')">Yadda saxla</button></div>
-  ${id ? `<br><button class="btn gh" onclick="labelModal('${id}')">🏷 Etiket çap et</button>` : ''}`);
+  ${id ? `<br><button class="btn gh" onclick="labelModal('${id}')">🏷 Etiket çap et</button>` : ''}
+  <div class="row2" style="margin-top:8px"><button type="button" class="btn gh" onclick="aiWrite('caption')">✨ Instagram yazısı</button><button type="button" class="btn gh" onclick="aiWrite('desc')">✨ Təsvir</button></div>
+  <div id="ai-wb" style="display:none"><div id="ai-w" class="aia"></div><div class="row2"><button type="button" class="btn gh" onclick="aiCopy()">📋 Kopyala</button><button type="button" class="btn gh" onclick="aiShare()">📤 Paylaş</button></div></div>`);
 }
 function saveProduct(id) {
   const n = $('#f-n').value.trim(), bc = $('#f-bc').value.trim(), b = parseFloat($('#f-b').value), s = parseFloat($('#f-s').value), st = parseInt($('#f-st').value, 10);
@@ -261,7 +263,8 @@ function rRep() {
   <div class="grid"><div class="stat hi"><small>Dövriyyə</small><b>${money(rev)}</b></div>
   <div class="stat"><small>Təxmini qazanc</small><b>${money(pr)}</b></div><div class="stat"><small>Satış sayı</small><b>${l.filter(s => !s.ret).length}</b></div>
   <div class="stat"><small>Satılan ədəd</small><b>${n}</b></div><div class="stat"><small>Ümumi dövriyyə</small><b>${money(sum(sales, s => s.total))}</b></div></div>
-  <button class="btn" style="margin-top:12px" onclick="dayEnd()">🌙 Günsonu (kassanı bağla)</button>
+  <button class="btn" style="margin-top:12px" onclick="aiModal()">🤖 AI məsləhətçi</button>
+  <button class="btn" style="margin-top:8px" onclick="dayEnd()">🌙 Günsonu (kassanı bağla)</button>
   <button class="btn gh" style="margin-top:8px" onclick="exportSales()">📥 Satışları CSV-yə yüklə</button>
   ${bySeller(l)}<h3>Satış tarixçəsi</h3>
   ${l.slice(0, 100).map(s => `<div class="card item" onclick="showSale('${s.id}')"><div class="grow"><b>${dt(s.ts)}</b><small>${s.items.reduce((a, i) => a + i.qty, 0)} ədəd • ${esc(s.seller || '')}${s.method === 'credit' ? ' • nisyə' : ''}${s.ret ? ' • qaytarma' : ''}${s.method === 'delivery' ? ' • çatdırılma' : ''}</small></div><b>${money(s.total)}</b></div>`).join('') || '<div class="empty">Bu dövrdə satış yoxdur</div>'}
@@ -334,7 +337,7 @@ function rSet() {
   <div class="card"><h2>Modullar</h2>
   <div class="item"><div class="grow"><b>🧾 Rəsmi fiskal çek</b><small>Hələ qoşulmayıb. Qəbzlər qeyri-fiskaldır.</small></div><span class="badge wa">Qoşulmayıb</span></div><hr style="border:0;border-top:1px solid var(--ln)">
   <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Hələ qoşulmayıb. Yalnız nağd ödəniş.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
-  <p class="muted" style="text-align:center">Mağaza Kassası v1.6 • AZN</p>`;
+  <p class="muted" style="text-align:center">Mağaza Kassası v1.7 • AZN</p>`;
 }
 
 /* ---------- Satıcılar, PIN, nisyə ---------- */
@@ -881,6 +884,48 @@ function voice(id) {
   r.onresult = e => { const el = $('#' + id); el.value = e.results[0][0].transcript.replace(/[.,!?]+$/, '').trim(); el.dispatchEvent(new Event('input')); };
   r.onerror = e => toast(e.error === 'not-allowed' ? 'Mikrofona icazə verilməyib' : 'Səs tanınmadı, yenidən cəhd edin', 'err'); r.start();
 }
+
+/* ---------- AI (Supabase Edge Function üzərindən; API açarı serverdədir) ---------- */
+const AI_URL = 'https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-ai';
+const AIQ = ['Bu ay ən çox nə satıldı?', 'Hansı mallar satılmır, nə etməliyəm?', 'Gələn həftə nəyi sifariş verim?', 'Qazancım necədir, nəyi yaxşılaşdırım?'];
+async function aiCall(body) {
+  const lic = localStorage.getItem('mk_lic'); if (!lic) throw new Error('lic');
+  let r; try { r = await fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-license': lic }, body: JSON.stringify(body) }); } catch (e) { throw new Error('off'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'err'); return j.text || '';
+}
+const aiErr = e => ({ lic: 'AI üçün aktiv lisenziya açarı lazımdır (Parametrlər → Lisenziya).', off: 'İnternet bağlantısı yoxdur.', license: 'Lisenziya düzgün deyil və ya müddəti bitib.',
+  nokey: 'AI hələ aktivləşdirilməyib (serverdə açar qurulmayıb).', limit: 'Bu gün üçün AI limiti bitib, sabah yenidən cəhd edin.', size: 'Məlumat çox böyükdür.', upstream: 'AI xidməti hazırda cavab vermir, bir az sonra cəhd edin.' }[e.message] || 'Xəta baş verdi, yenidən cəhd edin.');
+function aiData() {
+  const f = Date.now() - 30 * DAY, l = sales.filter(s => s.ts >= f), sl = l.filter(s => !s.ret), m = {}, r = n => Math.round(n * 100) / 100, gun = {};
+  l.forEach(s => { s.items.forEach(i => { const o = m[i.id] || (m[i.id] = { ad: i.name, say: 0, gelir: 0, qazanc: 0 }); o.say += i.qty; o.gelir += i.sell * i.qty - (i.d || 0); o.qazanc += (i.sell - i.buy) * i.qty - (i.d || 0); });
+    if (!s.ret) { const k = WD.find(w => w[0] === new Date(s.ts).getDay())[1]; gun[k] = r((gun[k] || 0) + s.total); } });
+  const sold = new Set(Object.keys(m).filter(k => m[k].say > 0)), top = Object.values(m).sort((a, b) => b.gelir - a.gelir).slice(0, 15);
+  return { valyuta: 'AZN', dövr: 'son 30 gün', məhsul_sayı: products.length, satış_sayı: sl.length, dövriyyə: r(l.reduce((a, s) => a + s.total, 0)),
+    təxmini_qazanc: r(l.reduce((a, s) => a + s.items.reduce((z, i) => z + (i.sell - i.buy) * i.qty - (i.d || 0), 0), 0)),
+    ən_çox_satılanlar: top.map(o => ({ ad: o.ad, satılan_say: o.say, gəlir: r(o.gelir), qazanc: r(o.qazanc) })), günlər_üzrə_dövriyyə: gun,
+    stoku_az_qalanlar: products.filter(p => p.stock <= LOW).slice(0, 20).map(p => ({ ad: p.name, stok: p.stock })),
+    satılmayan_stoklu_məhsullar: products.filter(p => p.stock > 0 && !sold.has(p.id)).slice(0, 20).map(p => ({ ad: p.name, stok: p.stock, alış: p.buy, satış: p.sell })) };
+}
+function aiModal() {
+  modal(`<h2>🤖 AI məsləhətçi</h2><small>Son 30 günün ümumi satış rəqəmləri göndərilir. Müştəri adları və nömrələri göndərilmir. Cavabları yoxlayın, qərarı özünüz verin.</small>
+  <div class="chips" style="margin:10px 0">${AIQ.map((q, i) => `<button onclick="aiQ(${i})">${q}</button>`).join('')}</div>
+  <label>Sualınız<textarea id="ai-q" rows="2" maxlength="400" placeholder="Məs: Hansı gün satış çoxdur?"></textarea></label>
+  <button class="btn" id="ai-go" onclick="aiAsk()">Soruş</button><div id="ai-a" class="aia" style="display:none"></div><br><button class="btn gh" onclick="closeModal()">Bağla</button>`);
+}
+function aiQ(i) { $('#ai-q').value = AIQ[i]; aiAsk(); }
+async function aiAsk() {
+  const q = $('#ai-q').value.trim(); if (!q) return toast('Sualı yazın', 'err');
+  const a = $('#ai-a'), b = $('#ai-go'); a.style.display = 'block'; a.textContent = '⏳ Düşünür…'; b.disabled = true;
+  try { a.textContent = await aiCall({ task: 'ask', q, data: aiData() }); } catch (e) { a.textContent = '⚠ ' + aiErr(e); }
+  b.disabled = false;
+}
+async function aiWrite(kind) {
+  const name = $('#f-n').value.trim(); if (!name) return toast('Əvvəlcə məhsulun adını yazın', 'err');
+  $('#ai-wb').style.display = 'block'; const w = $('#ai-w'); w.textContent = '⏳ Yazır…';
+  try { w.textContent = await aiCall({ task: 'write', kind, name, price: $('#f-s').value }); } catch (e) { w.textContent = '⚠ ' + aiErr(e); }
+}
+function aiCopy() { if (navigator.clipboard) navigator.clipboard.writeText($('#ai-w').textContent); toast('Kopyalandı', 'ok'); }
+function aiShare() { const t = $('#ai-w').textContent; if (navigator.share) navigator.share({ text: t }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
 
 /* ---------- Başlanğıc ---------- */
 function updNet() { const n = $('#net'); n.textContent = navigator.onLine ? 'Onlayn' : 'Offlayn'; n.classList.toggle('off', !navigator.onLine); }
