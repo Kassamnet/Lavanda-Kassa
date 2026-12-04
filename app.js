@@ -337,7 +337,7 @@ function rSet() {
   <div class="card"><h2>Modullar</h2>
   <div class="item"><div class="grow"><b>🧾 Rəsmi fiskal çek</b><small>Hələ qoşulmayıb. Qəbzlər qeyri-fiskaldır.</small></div><span class="badge wa">Qoşulmayıb</span></div><hr style="border:0;border-top:1px solid var(--ln)">
   <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Hələ qoşulmayıb. Yalnız nağd ödəniş.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
-  <p class="muted" style="text-align:center">Mağaza Kassası v1.7 • AZN</p>`;
+  <p class="muted" style="text-align:center">Mağaza Kassası v1.8 • AZN</p>`;
 }
 
 /* ---------- Satıcılar, PIN, nisyə ---------- */
@@ -823,19 +823,19 @@ async function catMake() {
   toast('Şəkillər hazırlanır…'); const files = [], W = 1080, H = 1350, per = 6, cw = 480, ch = 540;
   for (let pg = 0; pg * per < l.length; pg++) {
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, '#3730a3'); g.addColorStop(1, '#6366f1'); x.fillStyle = '#f3f4fa'; x.fillRect(0, 0, W, H); x.fillStyle = g; x.fillRect(0, 0, W, 150);
+    g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = '#f6f4fc'; x.fillRect(0, 0, W, H); x.fillStyle = g; x.fillRect(0, 0, W, 150);
     x.fillStyle = '#fff'; x.font = '700 54px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText(fitText(x, cfg.shop, W - 80), 40, 75);
     const part = l.slice(pg * per, pg * per + per);
     for (let k = 0; k < part.length; k++) {
       const p = part[k], cx = 40 + (k % 2) * (cw + 40), cy = 190 + Math.floor(k / 2) * (ch + 30), im = p.img ? await loadImg(p.img) : null;
       x.fillStyle = '#fff'; rr(x, cx, cy, cw, ch, 28); x.fill();
       if (im) { x.save(); rr(x, cx + 20, cy + 20, cw - 40, 330, 20); x.clip(); x.drawImage(im, cx + 20, cy + 20, cw - 40, 330); x.restore(); }
-      else { x.fillStyle = '#eef0ff'; rr(x, cx + 20, cy + 20, cw - 40, 330, 20); x.fill(); x.fillStyle = '#3730a3'; x.font = '700 120px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((p.name.trim()[0] || '?').toUpperCase(), cx + cw / 2, cy + 185); x.textAlign = 'left'; }
-      x.fillStyle = '#14152b'; x.font = '600 34px system-ui,sans-serif'; x.fillText(fitText(x, p.name, cw - 40), cx + 20, cy + 395);
-      x.fillStyle = '#3730a3'; x.font = '800 48px system-ui,sans-serif'; x.fillText(money(p.sell), cx + 20, cy + 465);
+      else { x.fillStyle = '#efeafc'; rr(x, cx + 20, cy + 20, cw - 40, 330, 20); x.fill(); x.fillStyle = '#6d4fd8'; x.font = '700 120px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((p.name.trim()[0] || '?').toUpperCase(), cx + cw / 2, cy + 185); x.textAlign = 'left'; }
+      x.fillStyle = '#1d1a2f'; x.font = '600 34px system-ui,sans-serif'; x.fillText(fitText(x, p.name, cw - 40), cx + 20, cy + 395);
+      x.fillStyle = '#6d4fd8'; x.font = '800 48px system-ui,sans-serif'; x.fillText(money(p.sell), cx + 20, cy + 465);
       if (p.stock <= 3) { x.fillStyle = '#d97706'; x.font = '600 26px system-ui,sans-serif'; x.fillText('Son ' + p.stock + ' ədəd', cx + 20, cy + 510); }
     }
-    x.fillStyle = '#6b6f8a'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'Lavanda™', W / 2, H - 40);
+    x.fillStyle = '#716c88'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'Lavanda™', W / 2, H - 40);
     files.push(new File([await toBlob(c)], `kataloq-${pg + 1}.png`, { type: 'image/png' }));
   }
   closeModal(); await shareFiles(files, cfg.shop);
@@ -853,7 +853,7 @@ async function receiptImg(id) {
   line(); row('CƏMİ', money(s.total), 1); payLines(s).forEach(([k, v]) => row(k, money(v))); if (s.pe) row('⭐ Qazanılan xal', '+' + s.pe);
   const d = s.dlv;
   if (d) { y += 8; line(); F(700, 26); x.textAlign = 'left'; x.fillText('📦 ÇATDIRILMA', 30, y); y += 38; [d.name, d.phone, d.addr, d.zip ? 'Poçt indeksi: ' + d.zip : '', d.pay === 'cod' ? 'KURYER ALACAQ: ' + money(s.total) : 'ÖDƏNİLİB (online)'].filter(Boolean).forEach(wr); }
-  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#3730a3'); g.addColorStop(1, '#6366f1'); x.fillStyle = g; ctr('Lavanda™', 44, 800); x.fillStyle = '#000';
+  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = g; ctr('Lavanda™', 44, 800); x.fillStyle = '#000';
   const M = d && QR.make(mapUrl(d));
   if (M) { const n = M.length, px = Math.max(3, Math.floor(300 / (n + 6))), z = (n + 6) * px, ox = (W - z) / 2; x.fillStyle = '#fff'; x.fillRect(ox, y, z, z); x.fillStyle = '#000'; M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 3) * px, y + (j + 3) * px, px, px); })); y += z + 6; ctr('Ünvanı skan edin (xəritə)', 22); }
   const o = document.createElement('canvas'); o.width = W; o.height = Math.ceil(y + 20); o.getContext('2d').drawImage(c, 0, 0);
@@ -926,6 +926,64 @@ async function aiWrite(kind) {
 }
 function aiCopy() { if (navigator.clipboard) navigator.clipboard.writeText($('#ai-w').textContent); toast('Kopyalandı', 'ok'); }
 function aiShare() { const t = $('#ai-w').textContent; if (navigator.share) navigator.share({ text: t }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
+
+/* ---------- Mini mağaza (müştəri linki) ---------- */
+const SHOP_URL = 'https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-shop';
+const shopLink = () => new URL('shop.html?s=' + cfg.shopSlug, location.href).href;
+async function shopCall(body) {
+  const lic = localStorage.getItem('mk_lic'); if (!lic) throw new Error('lic');
+  let r; try { r = await fetch(SHOP_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-license': lic }, body: JSON.stringify(body) }); } catch (e) { throw new Error('off'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'err'); return j;
+}
+const shopErr = e => ({ lic: 'Mini mağaza üçün aktiv lisenziya açarı lazımdır (Parametrlər → Lisenziya).', off: 'İnternet bağlantısı yoxdur.', license: 'Lisenziya düzgün deyil və ya müddəti bitib.',
+  size: 'Məlumat çox böyükdür, məhsul sayını azaldın.', limit: 'Bu gün çox cəhd edildi, sabah yenidən yoxlayın.', toomany: 'Bu lisenziya üçün səhifə limiti dolub.', bad: 'Məlumat düzgün deyil.' }[e.message] || 'Xəta baş verdi, yenidən cəhd edin.');
+function shopModal() {
+  const l = products.filter(p => p.sell > 0).sort((a, b) => a.name.localeCompare(b.name, 'az'));
+  if (!l.length) return toast('Əvvəlcə məhsul əlavə edin', 'err');
+  const on = p => cfg.shopIds ? cfg.shopIds.includes(p.id) : p.stock > 0, pub = !!cfg.shopSlug;
+  modal(`<h2>🌐 Mini mağaza</h2>
+  ${pub ? `<div class="aia" style="word-break:break-all"><b>Müştəri linki:</b><br>${esc(shopLink())}</div><div class="row3"><button class="btn gh" onclick="shopCopy()">📋 Kopyala</button><button class="btn gh" onclick="shopShare()">📤 Paylaş</button><button class="btn gh" onclick="shopQr()">🖨 QR</button></div>`
+    : '<small>Müştəri linki açıb məhsulları şəkil və qiymətlə görür, sifarişi WhatsApp ilə sizə göndərir. Məhsulları seçib dərc edin. Mağaza telefonu Parametrlərdə yazılmalıdır.</small>'}
+  <div class="cl">${l.map(p => `<label class="chk"><input type="checkbox" class="sp" value="${p.id}"${on(p) ? ' checked' : ''}><span class="grow">${esc(p.name)}</span><b>${money(p.sell)}</b></label>`).join('')}</div>
+  <div class="row2"><button class="btn gh" onclick="closeModal()">Bağla</button><button class="btn" id="sp-go" onclick="shopPublish()">${pub ? '🔄 Yenilə' : '🚀 Dərc et'}</button></div>
+  ${pub ? '<button class="btn er" style="margin-top:8px" onclick="shopDel()">🗑 Linki sil</button>' : ''}
+  <small>Stok və qiymət dəyişəndə "Yenilə" basın. Müştəri səhifəsində stok təxminidir.</small>`);
+}
+async function shopPublish() {
+  if (!cfg.phone) return toast('Əvvəlcə Parametrlər → Mağaza bölməsində telefon nömrəsi yazın', 'err');
+  const ids = [...document.querySelectorAll('.sp')].filter(e => e.checked).map(e => e.value), sel = ids.map(id => products.find(p => p.id === id)).filter(Boolean);
+  if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
+  const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
+  try {
+    const r = await shopCall({ act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone,
+      items: sel.map(p => ({ n: p.name, p: p.sell, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, i: p.img || '' })) });
+    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
+  } catch (e) { toast(shopErr(e), 'err'); b.disabled = false; b.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
+}
+async function shopDel() {
+  if (!confirm('Link silinsin? Müştərilər artıq məhsulları görə bilməyəcək.')) return;
+  try { await shopCall({ act: 'del', slug: cfg.shopSlug, token: cfg.shopToken }); } catch (e) { return toast(shopErr(e), 'err'); }
+  delete cfg.shopSlug; delete cfg.shopToken; save(); toast('Link silindi', 'ok'); shopModal();
+}
+function shopCopy() { if (navigator.clipboard) navigator.clipboard.writeText(shopLink()); toast('Link kopyalandı', 'ok'); }
+function shopShare() { const t = cfg.shop + ' — məhsullarımıza baxın və sifariş verin:'; if (navigator.share) navigator.share({ title: cfg.shop, text: t, url: shopLink() }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t + ' ' + shopLink()), '_blank'); }
+function shopQr() {
+  $('#prn').innerHTML = `<div class="qp"><b>${esc(cfg.shop)}</b>${QR.svg(shopLink())}<div>Məhsulları görmək və sifariş vermək üçün skan edin</div><small>Lavanda™</small></div>`;
+  document.body.classList.add('prn'); setTimeout(() => print(), 80);
+}
+
+/* ---------- İkonlar: emoji → vahid xətli SVG (avtomatik) ---------- */
+const ICONS = { '🛒': 'cart', '📦': 'box', '📊': 'chart', '⚙': 'sliders', '📷': 'camera', '🎤': 'mic', '🔢': 'hash', '💾': 'download', '📥': 'download', '📤': 'share', '🖨': 'printer', '🏷': 'tag', '🗑': 'trash', '↩': 'undo', '🚚': 'truck', '📒': 'book', '👤': 'user', '⭐': 'star', '🔑': 'key', '🔒': 'lock', '🌙': 'moon', '🤖': 'spark', '✨': 'spark', '📣': 'mega', '🌐': 'globe', '💵': 'cash', '💳': 'card', '🔍': 'search', '📂': 'folder', '💬': 'chat', '🖼': 'image', '🔄': 'refresh', '⚡': 'zap', '📲': 'phone', '🧾': 'receipt', '📋': 'copy', '➕': 'plus', '✅': 'check', '✔': 'check', '✖': 'x', '✕': 'x', '⚠': 'alert', '⏳': 'clock', '⏰': 'clock', '🔐': 'lock' };
+const EMO = new RegExp('(' + Object.keys(ICONS).join('|') + ')\\uFE0F?', 'g');
+const icoParts = s => { const o = []; let i = 0, m; EMO.lastIndex = 0; while ((m = EMO.exec(s))) { if (m.index > i) o.push(s.slice(i, m.index)); o.push({ n: ICONS[m[1]] }); i = EMO.lastIndex; } if (i < s.length) o.push(s.slice(i)); return o; };
+function icoNode(t) {
+  const p = t.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA|OPTION|TITLE|SVG)$/i.test(p.nodeName) || !t.data || !(EMO.lastIndex = 0, EMO.test(t.data))) return;
+  const f = document.createDocumentFragment();
+  icoParts(t.data).forEach(x => { if (typeof x === 'string') f.appendChild(document.createTextNode(x)); else { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'sv'); s.setAttribute('aria-hidden', 'true'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + x.n); s.appendChild(u); f.appendChild(s); } });
+  p.replaceChild(f, t);
+}
+function icoWalk(n) { if (n.nodeType === 3) return icoNode(n); if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|SVG)$/i.test(n.nodeName)) return; const w = document.createTreeWalker(n, 4), l = []; while (w.nextNode()) l.push(w.currentNode); l.forEach(icoNode); }
+if (typeof MutationObserver !== 'undefined' && document.body && document.createTreeWalker) { icoWalk(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(icoWalk))).observe(document.body, { childList: true, subtree: true }); }
 
 /* ---------- Başlanğıc ---------- */
 function updNet() { const n = $('#net'); n.textContent = navigator.onLine ? 'Onlayn' : 'Offlayn'; n.classList.toggle('off', !navigator.onLine); }
