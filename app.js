@@ -213,14 +213,16 @@ function rProd() {
 }
 function editProduct(id, bc) {
   const p = products.find(x => x.id === id) || { name: '', barcode: bc || '', buy: '', sell: '', stock: '' };
-  formImg = p.img || '';
+  formImg = p.img || ''; formBig = p.big || ''; formImgs = (p.imgs || []).slice(0, 2);
   modal(`<h2>${id ? 'Məhsulu redaktə et' : 'Yeni məhsul'}</h2>
   <div class="bar" style="align-items:center;margin-bottom:10px"><div class="th big" id="f-th" onclick="$('#f-img').click()">${thumb(p)}</div><div class="grow"><button type="button" class="btn gh" style="padding:10px" onclick="$('#f-img').click()">📷 Şəkil seç / çək</button></div><input type="file" id="f-img" accept="image/*" hidden onchange="pickImg(event)"></div>
+  <small>Əlavə şəkillər (mini mağaza üçün)</small><div class="bar" style="margin:6px 0 10px">${[0, 1].map(k => `<div class="th big" id="f-x${k}" onclick="$('#f-ix${k}').click()">${formImgs[k] ? `<img src="${formImgs[k]}" alt="">` : '+'}</div><input type="file" id="f-ix${k}" accept="image/*" hidden onchange="pickX(event,${k})">`).join('')}</div>
   <label>Ad<input id="f-n" value="${esc(p.name)}"></label>
   <label>Barkod<div class="bar" style="margin-top:4px"><input id="f-bc" inputmode="numeric" value="${esc(p.barcode)}" style="margin:0"><button type="button" class="ic" onclick="openScan('form')" aria-label="Skan et">📷</button><button type="button" class="ic" onclick="genBc()" aria-label="Barkod yarat">🔢</button></div></label>
   <div class="row2"><label>Alış qiyməti (₼)<input id="f-b" type="number" inputmode="decimal" step="0.01" min="0" value="${p.buy}"></label>
   <label>Satış qiyməti (₼)<input id="f-s" type="number" inputmode="decimal" step="0.01" min="0" value="${p.sell}"></label></div>
   <label>Stok sayı<input id="f-st" type="number" inputmode="numeric" step="1" min="0" value="${p.stock}"></label>
+  <label>Təsvir (mini mağazada müştəri görəcək)<textarea id="f-d" rows="3" maxlength="400" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--ln);border-radius:12px;background:var(--c);color:var(--t);margin-top:4px">${esc(p.desc || '')}</textarea></label>
   <label class="chk"><input type="checkbox" id="f-q" ${p.quick ? 'checked' : ''}> ⚡ Sürətli satışda həmişə göstər</label>
   <div class="row2">${id ? `<button class="btn er" onclick="delProduct('${id}')">Sil</button>` : '<button class="btn gh" onclick="closeModal()">Ləğv et</button>'}<button class="btn" onclick="saveProduct('${id || ''}')">Yadda saxla</button></div>
   ${id ? `<br><button class="btn gh" onclick="labelModal('${id}')">🏷 Etiket çap et</button>` : ''}
@@ -234,7 +236,7 @@ function saveProduct(id) {
   if (isNaN(s) || s < 0) return toast('Satış qiymətini düzgün yazın', 'err');
   if (isNaN(st) || st < 0) return toast('Stok sayını düzgün yazın', 'err');
   if (bc && products.some(p => p.barcode === bc && p.id !== id)) return toast('Bu barkod artıq başqa məhsulda var', 'err');
-  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: formImg, quick: $('#f-q').checked };
+  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: formImg, big: formBig, imgs: formImgs.filter(Boolean), desc: $('#f-d').value.trim(), quick: $('#f-q').checked };
   if (id) Object.assign(products.find(p => p.id === id), o); else products.push({ id: uid(), ...o });
   if (!save()) return;
   closeModal(); rProd(); toast('Yadda saxlanıldı', 'ok');
@@ -438,7 +440,7 @@ const payLines = s => s.ret ? [['Qaytarılan nağd', s.cash], ...(s.debtCut ? [[
   : s.method === 'credit' ? [['İndi ödənilən', s.paid], ['Borc: ' + (s.cname || ''), s.debt]] : [['Nağd', s.paid], ['Qaytarılan', s.change]];
 const rText = s => [`🧾 ${cfg.shop}${s.ret ? ' (QAYTARMA)' : ''}`, dt(s.ts) + (s.seller ? ' • ' + s.seller : ''), '──────────',
   ...s.items.map(i => `${i.name} ×${Math.abs(i.qty)} — ${money(i.sell * i.qty)}`), '──────────', ...(dsum(s) ? ['Endirim: ' + money(-dsum(s))] : []), `CƏMİ: ${money(s.total)}`, ...(s.pe ? ['⭐ Qazanılan xal: +' + s.pe] : []),
-  ...payLines(s).map(([k, v]) => `${k}: ${money(v)}`), ...dvText(s), '', 'Qeyri-fiskal qəbz', 'Lavanda™'].join('\n');
+  ...payLines(s).map(([k, v]) => `${k}: ${money(v)}`), ...dvText(s), '', 'Qeyri-fiskal qəbz', 'KassamNet™'].join('\n');
 async function shareR(id, wa) {
   const t = rText(sales.find(x => x.id === id));
   if (!wa && navigator.share) { try { await navigator.share({ text: t }); } catch (e) { } return; }
@@ -496,7 +498,7 @@ function deCalc() {
 }
 const deText = d => ['🌙 Günsonu — ' + cfg.shop, dt(d.ts), `Satış: ${d.n} • Dövriyyə: ${money(d.rev)}`, `Təxmini qazanc: ${money(d.prof)}`,
   `Nağd satış: ${money(d.cashIn)} • Borc ödənişi: ${money(d.debtPaid)} • Kuryerdən: ${money(d.courier || 0)}`, `Qaytarma: ${money(d.refunds)} • Nisyə: ${money(d.credit)}`,
-  `Açılış: ${money(d.open)} • Gözlənilən: ${money(d.exp)}`, d.counted == null ? '' : `Sayılan: ${money(d.counted)} • Fərq: ${money(d.diff)}`, '', 'Lavanda™'].join('\n');
+  `Açılış: ${money(d.open)} • Gözlənilən: ${money(d.exp)}`, d.counted == null ? '' : `Sayılan: ${money(d.counted)} • Fərq: ${money(d.diff)}`, '', 'KassamNet™'].join('\n');
 function deShare() { deCalc(); const t = deText(dayD); if (navigator.share) navigator.share({ text: t }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
 function deSave() {
   deCalc(); if (dayD.counted == null) return toast('Kassadakı faktiki nağdı yazın', 'err');
@@ -505,6 +507,9 @@ function deSave() {
 }
 
 /* ---------- Şəkil, sürətli satış, barkod/etiket, skaner təsdiqi, yenilik ---------- */
+let formBig = '', formImgs = [];
+const rs = (im, S) => { const k = Math.min(1, S / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7); };
+function pickX(e, k) { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { formImgs[k] = rs(im, 640); URL.revokeObjectURL(u); $('#f-x' + k).innerHTML = `<img src="${formImgs[k]}" alt="">`; }; im.onerror = () => toast('Şəkil açılmadı', 'err'); im.src = u; }
 const thumb = p => p.img ? `<img src="${esc(p.img)}" alt="">` : esc((p.name || '?').trim().charAt(0).toUpperCase() || '?');
 function pickImg(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -512,7 +517,7 @@ function pickImg(e) {
   im.onload = () => {
     const c = document.createElement('canvas'), S = 220, m = Math.min(im.width, im.height); c.width = c.height = S;
     c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, S, S);
-    formImg = c.toDataURL('image/jpeg', 0.72); URL.revokeObjectURL(u); $('#f-th').innerHTML = `<img src="${formImg}" alt="">`;
+    formImg = c.toDataURL('image/jpeg', 0.72); formBig = rs(im, 640); URL.revokeObjectURL(u); $('#f-th').innerHTML = `<img src="${formImg}" alt="">`;
   };
   im.onerror = () => toast('Şəkil açılmadı', 'err'); im.src = u;
 }
@@ -579,7 +584,7 @@ function showUpd() {
 function doUpd() { if (cart.length && !confirm('Səbətdəki məhsullar silinəcək. Yenilənsin?')) return; location.reload(); }
 
 /* ---------- Lisenziya (abunəlik) ---------- */
-const SELLER = { contact: 'Əlaqə: Lavanda™ — nömrənizi buraya yazın' };
+const SELLER = { contact: 'Əlaqə: KassamNet™ — nömrənizi buraya yazın' };
 const TRIAL = 14, GRACE = 3, DAY = 864e5;
 const PUB = {"kty": "EC", "crv": "P-256", "x": "yDDZQWLdIZdqHT-Nt6WVxA9K3kvKMUltihUVQLOSypw", "y": "wJ9i1P3iSZSHr_Q4KX_13vWg-WmnahpNrrQhhqVEzMM"};
 let LS = null, lockShown = false;
@@ -605,7 +610,7 @@ async function licStatus() {
 }
 function lockHtml() {
   const l = LS.lic, skew = Date.now() < (+localStorage.getItem('mk_maxt') || 0) - DAY;
-  return `<div class="lk"><div class="brand">Lavanda<sup>™</sup></div><h2>${l ? 'Abunəlik müddəti bitib' : 'Sınaq müddəti bitib'}</h2>
+  return `<div class="lk"><div class="brand">KassamNet<sup>™</sup></div><h2>${l ? 'Abunəlik müddəti bitib' : 'Sınaq müddəti bitib'}</h2>
   <p class="muted">${l ? esc(l.n) + ' • bitmə tarixi: ' + dt(l.e).slice(0, 10) : 'Davam etmək üçün lisenziya açarı lazımdır.'}${skew ? '<br>⚠ Telefonun tarixi yanlış ola bilər, düzəldin.' : ''}</p>
   <label style="text-align:left">Lisenziya açarı<textarea id="lk" rows="4" placeholder="LK1...."></textarea></label>
   <button class="btn" onclick="licAct()">Aktivləşdir</button><br><button class="btn gh" onclick="backup()">💾 Məlumatlarımı yüklə (ehtiyat nüsxə)</button>
@@ -708,7 +713,7 @@ function rcHtml(s) {
   ${D ? `<div><span>Endirim</span><span>${money(-D)}</span></div>` : ''}<div><b>CƏMİ</b><b>${money(s.total)}</b></div>${payLines(s).map(([k, v]) => `<div><span>${esc(k)}</span><span>${money(v)}</span></div>`).join('')}
   ${s.pe ? `<div><span>⭐ Qazanılan xal</span><span>+${s.pe}</span></div>` : ''}${s.pu ? `<div><span>⭐ İşlədilən xal</span><span>−${s.pu}</span></div>` : ''}</div>
   ${d ? `<div class="dv"><b>📦 ÇATDIRILMA</b><div>${esc(d.name)}</div><div>${esc(d.phone)}</div><div>${esc(d.addr)}</div>${d.zip ? `<div>Poçt indeksi: <b style="display:inline">${esc(d.zip)}</b></div>` : ''}<div class="dpay">${d.pay === 'cod' ? 'KURYER ALACAQ: ' + money(s.total) : 'ÖDƏNİLİB (online)'}</div></div>` : ''}
-  <small>Qeyri-fiskal qəbz — rəsmi fiskal çek deyil.</small><div class="brand">Lavanda<sup>™</sup></div>
+  <small>Qeyri-fiskal qəbz — rəsmi fiskal çek deyil.</small><div class="brand">KassamNet<sup>™</sup></div>
   ${d ? `<div class="qr">${QR.svg(mapUrl(d)) || '<small>Ünvan QR üçün çox uzundur</small>'}<small>Ünvanı skan edin (xəritə)</small></div>` : ''}</div>`;
 }
 function printReceipt(id) { $('#prn').innerHTML = rcHtml(sales.find(x => x.id === id)); document.body.classList.add('prn'); setTimeout(() => print(), 80); }
@@ -835,7 +840,7 @@ async function catMake() {
       x.fillStyle = '#6d4fd8'; x.font = '800 48px system-ui,sans-serif'; x.fillText(money(p.sell), cx + 20, cy + 465);
       if (p.stock <= 3) { x.fillStyle = '#d97706'; x.font = '600 26px system-ui,sans-serif'; x.fillText('Son ' + p.stock + ' ədəd', cx + 20, cy + 510); }
     }
-    x.fillStyle = '#716c88'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'Lavanda™', W / 2, H - 40);
+    x.fillStyle = '#716c88'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'KassamNet™', W / 2, H - 40);
     files.push(new File([await toBlob(c)], `kataloq-${pg + 1}.png`, { type: 'image/png' }));
   }
   closeModal(); await shareFiles(files, cfg.shop);
@@ -853,7 +858,7 @@ async function receiptImg(id) {
   line(); row('CƏMİ', money(s.total), 1); payLines(s).forEach(([k, v]) => row(k, money(v))); if (s.pe) row('⭐ Qazanılan xal', '+' + s.pe);
   const d = s.dlv;
   if (d) { y += 8; line(); F(700, 26); x.textAlign = 'left'; x.fillText('📦 ÇATDIRILMA', 30, y); y += 38; [d.name, d.phone, d.addr, d.zip ? 'Poçt indeksi: ' + d.zip : '', d.pay === 'cod' ? 'KURYER ALACAQ: ' + money(s.total) : 'ÖDƏNİLİB (online)'].filter(Boolean).forEach(wr); }
-  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = g; ctr('Lavanda™', 44, 800); x.fillStyle = '#000';
+  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = g; ctr('KassamNet™', 44, 800); x.fillStyle = '#000';
   const M = d && QR.make(mapUrl(d));
   if (M) { const n = M.length, px = Math.max(3, Math.floor(300 / (n + 6))), z = (n + 6) * px, ox = (W - z) / 2; x.fillStyle = '#fff'; x.fillRect(ox, y, z, z); x.fillStyle = '#000'; M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 3) * px, y + (j + 3) * px, px, px); })); y += z + 6; ctr('Ünvanı skan edin (xəritə)', 22); }
   const o = document.createElement('canvas'); o.width = W; o.height = Math.ceil(y + 20); o.getContext('2d').drawImage(c, 0, 0);
@@ -955,9 +960,12 @@ async function shopPublish() {
   if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
   const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
   try {
-    const r = await shopCall({ act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone,
-      items: sel.map(p => ({ n: p.name, p: p.sell, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, i: p.img || '' })) });
-    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
+    const hd = { act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone },
+      base = p => ({ n: p.name, p: p.sell, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, i: p.img || '' });
+    let r, lite = false;
+    try { r = await shopCall({ ...hd, items: sel.map(p => ({ ...base(p), d: p.desc || '', im: (p.big || (p.imgs || []).length) ? [p.big || p.img, ...(p.imgs || [])].filter(Boolean) : [] })) }); }
+    catch (e) { if (!['size', 'bad'].includes(e.message)) throw e; lite = true; r = await shopCall({ ...hd, items: sel.map(base) }); }
+    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast(lite ? 'Dərc olundu, amma əlavə şəkillər çox böyük olduğu üçün göndərilmədi' : 'Mini mağaza dərc olundu', lite ? 'err' : 'ok'); shopModal();
   } catch (e) { toast(shopErr(e), 'err'); b.disabled = false; b.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
 }
 async function shopDel() {
@@ -968,7 +976,7 @@ async function shopDel() {
 function shopCopy() { if (navigator.clipboard) navigator.clipboard.writeText(shopLink()); toast('Link kopyalandı', 'ok'); }
 function shopShare() { const t = cfg.shop + ' — məhsullarımıza baxın və sifariş verin:'; if (navigator.share) navigator.share({ title: cfg.shop, text: t, url: shopLink() }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t + ' ' + shopLink()), '_blank'); }
 function shopQr() {
-  $('#prn').innerHTML = `<div class="qp"><b>${esc(cfg.shop)}</b>${QR.svg(shopLink())}<div>Məhsulları görmək və sifariş vermək üçün skan edin</div><small>Lavanda™</small></div>`;
+  $('#prn').innerHTML = `<div class="qp"><b>${esc(cfg.shop)}</b>${QR.svg(shopLink())}<div>Məhsulları görmək və sifariş vermək üçün skan edin</div><small>KassamNet™</small></div>`;
   document.body.classList.add('prn'); setTimeout(() => print(), 80);
 }
 

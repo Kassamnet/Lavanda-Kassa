@@ -8,7 +8,7 @@
 <button onclick="gen()">Açar yarat</button>
 <label>Açar</label><textarea id="out" rows="5" readonly></textarea><small id="info"></small>
 <button class="g" onclick="navigator.clipboard.writeText(document.getElementById('out').value)">📋 Kopyala</button>
-<button class="g" onclick="window.open('https://wa.me/?text='+encodeURIComponent('Lavanda™ lisenziya açarı:\n'+document.getElementById('out').value))">💬 WhatsApp ilə göndər</button>
+<button class="g" onclick="window.open('https://wa.me/?text='+encodeURIComponent('KassamNet™ lisenziya açarı:\n'+document.getElementById('out').value))">💬 WhatsApp ilə göndər</button>
 <script>
 const $=i=>document.getElementById(i),b64u=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function gen(){
