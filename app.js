@@ -222,6 +222,7 @@ function editProduct(id, bc) {
   <div class="row2"><label>Alış qiyməti (₼)<input id="f-b" type="number" inputmode="decimal" step="0.01" min="0" value="${p.buy}"></label>
   <label>Satış qiyməti (₼)<input id="f-s" type="number" inputmode="decimal" step="0.01" min="0" value="${p.sell}"></label></div>
   <label>Stok sayı<input id="f-st" type="number" inputmode="numeric" step="1" min="0" value="${p.stock}"></label>
+  <div class="row2"><label>Kateqoriya<input id="f-c" value="${esc(p.cat || '')}"></label><label>Köhnə qiymət (₼)<input id="f-o" type="number" inputmode="decimal" step="0.01" min="0" value="${p.old || ''}"></label></div>
   <label>Təsvir (mini mağazada müştəri görəcək)<textarea id="f-d" rows="3" maxlength="400" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--ln);border-radius:12px;background:var(--c);color:var(--t);margin-top:4px">${esc(p.desc || '')}</textarea></label>
   <label class="chk"><input type="checkbox" id="f-q" ${p.quick ? 'checked' : ''}> ⚡ Sürətli satışda həmişə göstər</label>
   <div class="row2">${id ? `<button class="btn er" onclick="delProduct('${id}')">Sil</button>` : '<button class="btn gh" onclick="closeModal()">Ləğv et</button>'}<button class="btn" onclick="saveProduct('${id || ''}')">Yadda saxla</button></div>
@@ -236,7 +237,7 @@ function saveProduct(id) {
   if (isNaN(s) || s < 0) return toast('Satış qiymətini düzgün yazın', 'err');
   if (isNaN(st) || st < 0) return toast('Stok sayını düzgün yazın', 'err');
   if (bc && products.some(p => p.barcode === bc && p.id !== id)) return toast('Bu barkod artıq başqa məhsulda var', 'err');
-  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: formImg, big: formBig, imgs: formImgs.filter(Boolean), desc: $('#f-d').value.trim(), quick: $('#f-q').checked };
+  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: formImg, big: formBig, imgs: formImgs.filter(Boolean), desc: $('#f-d').value.trim(), cat: $('#f-c').value.trim(), old: r2(parseFloat($('#f-o').value) || 0), quick: $('#f-q').checked };
   if (id) Object.assign(products.find(p => p.id === id), o); else products.push({ id: uid(), ...o });
   if (!save()) return;
   closeModal(); rProd(); toast('Yadda saxlanıldı', 'ok');
@@ -949,23 +950,26 @@ function shopModal() {
   modal(`<h2>🌐 Mini mağaza</h2>
   ${pub ? `<div class="aia" style="word-break:break-all"><b>Müştəri linki:</b><br>${esc(shopLink())}</div><div class="row3"><button class="btn gh" onclick="shopCopy()">📋 Kopyala</button><button class="btn gh" onclick="shopShare()">📤 Paylaş</button><button class="btn gh" onclick="shopQr()">🖨 QR</button></div>`
     : '<small>Müştəri linki açıb məhsulları şəkil və qiymətlə görür, sifarişi WhatsApp ilə sizə göndərir. Məhsulları seçib dərc edin. Mağaza telefonu Parametrlərdə yazılmalıdır.</small>'}
+  <div class="row2"><label>Çatdırılma qiyməti (₼)<input id="sp-dl" type="number" inputmode="decimal" min="0" step="0.01" value="${cfg.dlv || ''}"></label><label>Instagram<input id="sp-ig" placeholder="@hesab" value="${esc(cfg.ig || '')}"></label></div>
   <div class="cl">${l.map(p => `<label class="chk"><input type="checkbox" class="sp" value="${p.id}"${on(p) ? ' checked' : ''}><span class="grow">${esc(p.name)}</span><b>${money(p.sell)}</b></label>`).join('')}</div>
   <div class="row2"><button class="btn gh" onclick="closeModal()">Bağla</button><button class="btn" id="sp-go" onclick="shopPublish()">${pub ? '🔄 Yenilə' : '🚀 Dərc et'}</button></div>
   ${pub ? '<button class="btn er" style="margin-top:8px" onclick="shopDel()">🗑 Linki sil</button>' : ''}
   <small>Stok və qiymət dəyişəndə "Yenilə" basın. Müştəri səhifəsində stok təxminidir.</small>`);
 }
+function tg(p) { const m = {}; sales.forEach(s => s.items.forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; })); const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (top.includes(p.id)) return 'b'; const c = parseInt(String(p.id).slice(0, -4), 36); return c > 1e12 && Date.now() - c < 14 * 864e5 ? 'n' : ''; }
 async function shopPublish() {
   if (!cfg.phone) return toast('Əvvəlcə Parametrlər → Mağaza bölməsində telefon nömrəsi yazın', 'err');
   const ids = [...document.querySelectorAll('.sp')].filter(e => e.checked).map(e => e.value), sel = ids.map(id => products.find(p => p.id === id)).filter(Boolean);
   if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
   const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
   try {
-    const hd = { act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone },
+    const hb = { act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone },
+      hd = { ...hb, dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)), ig: (cfg.ig = $('#sp-ig').value.trim()) },
       base = p => ({ n: p.name, p: p.sell, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, i: p.img || '' });
     let r, lite = false;
-    try { r = await shopCall({ ...hd, items: sel.map(p => ({ ...base(p), d: p.desc || '', im: (p.big || (p.imgs || []).length) ? [p.big || p.img, ...(p.imgs || [])].filter(Boolean) : [] })) }); }
-    catch (e) { if (!['size', 'bad'].includes(e.message)) throw e; lite = true; r = await shopCall({ ...hd, items: sel.map(base) }); }
-    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast(lite ? 'Dərc olundu, amma əlavə şəkillər çox böyük olduğu üçün göndərilmədi' : 'Mini mağaza dərc olundu', lite ? 'err' : 'ok'); shopModal();
+    try { r = await shopCall({ ...hd, items: sel.map(p => ({ ...base(p), d: p.desc || '', c: p.cat || '', o: p.old > p.sell ? p.old : 0, t: tg(p), im: (p.big || (p.imgs || []).length) ? [p.big || p.img, ...(p.imgs || [])].filter(Boolean) : [] })) }); }
+    catch (e) { if (!['size', 'bad'].includes(e.message)) throw e; lite = true; r = await shopCall({ ...hb, items: sel.map(base) }); }
+    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast(lite ? 'Dərc olundu, amma əlavə şəkil, təsvir və kateqoriya göndərilmədi (server qəbul etmədi və ya məlumat çox böyükdür)' : 'Mini mağaza dərc olundu', lite ? 'err' : 'ok'); shopModal();
   } catch (e) { toast(shopErr(e), 'err'); b.disabled = false; b.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
 }
 async function shopDel() {
@@ -1007,3 +1011,12 @@ if ('serviceWorker' in navigator) {
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(g => { persisted = g; if (view === 'set') rSet(); }).catch(() => { });
 applyCfg(); updNet(); go('sell'); licInit();
+
+/* ---------- İlk açılış bələdçisi ---------- */
+function tour(i = 0) {
+  const S = [['🛒', 'Satış', 'Barkodu skan edin və ya məhsul adını yazın, sonra "Ödənişə keç" basın.'], ['📦', 'Məhsullar', 'Məhsul, şəkil, qiymət və stok burada idarə olunur.'], ['🌐', 'Mini mağaza', 'Məhsulları dərc edib linki müştərilərə göndərin, sifarişlər WhatsApp-a gəlir.'], ['📊', 'Hesabat', 'Satış, mənfəət və gün sonu hesabatı.'], ['⚙️', 'Parametrlər', 'Mağaza adı, telefon, PIN və ehtiyat nüsxə burada.']];
+  if (i >= S.length) { localStorage.setItem('mk_tour', '1'); return closeModal(); }
+  const s = S[i];
+  modal(`<div style="text-align:center"><div style="font-size:52px">${s[0]}</div><h2>${s[1]}</h2><p class="muted">${s[2]}</p><small>${i + 1} / ${S.length}</small></div><div class="row2" style="margin-top:12px"><button class="btn gh" onclick="localStorage.setItem('mk_tour','1');closeModal()">Keç</button><button class="btn" onclick="tour(${i + 1})">${i + 1 < S.length ? 'Növbəti' : 'Başla'}</button></div>`);
+}
+if (!localStorage.getItem('mk_tour')) setTimeout(() => { if (!$('#lock').children.length) tour(); }, 1200);
