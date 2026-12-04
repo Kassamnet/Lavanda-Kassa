@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="az"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#6d4fd8"><title>Mağaza</title>
+<style>
+:root{--p:#6d4fd8;--p2:#9b7bf0;--bg:#f6f4fc;--c:#fff;--t:#1d1a2f;--m:#716c88;--ln:#e8e4f4;--soft:#efeafc}
+@media(prefers-color-scheme:dark){:root{--p:#a78bfa;--p2:#7c5cf0;--bg:#14111f;--c:#1f1b2e;--t:#f1eeff;--m:#a59fbd;--ln:#2f2a44;--soft:#2a2442}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t);padding-bottom:calc(96px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+header{padding:calc(18px + env(safe-area-inset-top)) 18px 22px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border-radius:0 0 28px 28px}
+h1{margin:0;font-size:24px;letter-spacing:-.02em}header p{margin:4px 0 0;opacity:.85;font-size:13px}
+.s{padding:14px 14px 4px}input{width:100%;font:inherit;padding:13px 15px;border:1.5px solid var(--ln);border-radius:14px;background:var(--c);color:var(--t);outline:none}input:focus{border-color:var(--p)}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 14px}
+.k{background:var(--c);border:1px solid var(--ln);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}.k[hidden]{display:none}
+.im{aspect-ratio:1;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:800;color:var(--p)}.im img{width:100%;height:100%;object-fit:cover}
+.b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}.b b{font-size:14px;line-height:1.25}.pr{font-weight:800;font-size:17px;color:var(--p)}.lo{font-size:12px;color:#c27a0e;font-weight:600}.no{font-size:12px;color:var(--m)}
+.q{display:flex;align-items:center;justify-content:space-between;margin-top:auto}.q button{width:40px;height:40px;border:0;border-radius:12px;background:var(--soft);color:var(--p);font-size:22px;font-weight:700}.q span{font-weight:800;min-width:24px;text-align:center}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--c);border-top:1px solid var(--ln);display:none;align-items:center;gap:14px}
+#bar.on{display:flex}#bar small{color:var(--m);display:block}#bar b{font-size:20px}
+.go{flex:1;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--p),var(--p2))}
+#o{position:fixed;inset:0;background:#150f2a99;display:none;align-items:flex-start;z-index:9}#o.on{display:flex}
+.sh{width:100%;max-width:520px;margin:0 auto;background:var(--c);border-radius:0 0 28px 28px;padding:calc(18px + env(safe-area-inset-top)) 16px 18px;max-height:92vh;overflow:auto}
+label{display:block;font-size:13px;color:var(--m);margin:10px 0 4px}.sh .go{width:100%;margin-top:14px;background:linear-gradient(135deg,#25d366,#128c7e)}.x{background:var(--soft);color:var(--p);margin-top:8px;width:100%;border:0;border-radius:16px;padding:14px;font:inherit;font-weight:650}
+.e{grid-column:1/-1;text-align:center;color:var(--m);padding:60px 10px}footer{text-align:center;color:var(--m);font-size:12px;padding:10px}
+</style></head><body>
+<header><h1 id="t">Mağaza</h1><p id="ph"></p></header>
+<div class="s"><input id="q" placeholder="Məhsul axtar…" oninput="find()"></div>
+<main id="g"><div class="e">Yüklənir…</div></main>
+<footer>Lavanda™</footer>
+<div id="bar"><div><small>Səbət</small><b id="tot"></b></div><button class="go" onclick="op()">Sifariş ver</button></div>
+<div id="o" onclick="if(event.target===this)cl()"><div class="sh"><h2 style="margin:0 0 4px">Sifarişi göndər</h2><small id="sm" style="color:var(--m)"></small>
+<label>Adınız *</label><input id="n" autocomplete="name"><label>Telefon</label><input id="p" type="tel" autocomplete="tel"><label>Ünvan (çatdırılma üçün)</label><input id="a" autocomplete="street-address"><label>Qeyd</label><input id="z">
+<button class="go" onclick="send()">WhatsApp ilə göndər</button><button class="x" onclick="cl()">Geri</button></div></div>
+<script>
+const API='https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-shop',S=new URLSearchParams(location.search).get('s')||'',$=i=>document.getElementById(i);
+let D=null,C={};
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=n=>n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,' ')+' ₼';
+fetch(API+'?s='+encodeURIComponent(S)).then(r=>r.ok?r.json():Promise.reject()).then(d=>{D=d;$('t').textContent=d.name;document.title=d.name;if(d.phone)$('ph').textContent=d.phone;draw()}).catch(()=>{$('g').innerHTML='<div class="e">Mağaza tapılmadı və ya link köhnəlib.</div>'});
+function draw(){$('g').innerHTML=D.items.map((it,i)=>`<div class="k" data-n="${E(it.n.toLowerCase())}"><div class="im">${it.i?`<img src="${E(it.i)}" alt="">`:E(it.n.trim().charAt(0).toUpperCase())}</div><div class="b"><b>${E(it.n)}</b><div class="pr">${M(it.p)}</div>${!it.s?'<div class="no">Stokda yoxdur</div>':it.q?`<div class="lo">Son ${it.q} ədəd</div>`:''}${it.s?`<div class="q"><button onclick="ch(${i},-1)" aria-label="Azalt">−</button><span id="c${i}">0</span><button onclick="ch(${i},1)" aria-label="Artır">+</button></div>`:''}</div></div>`).join('')}
+function find(){const v=$('q').value.trim().toLowerCase();document.querySelectorAll('.k').forEach(k=>{k.hidden=!!v&&!k.dataset.n.includes(v)})}
+function tot(){return D.items.reduce((a,it,i)=>a+(C[i]||0)*it.p,0)}
+function ch(i,d){const it=D.items[i],mx=it.q||99;C[i]=Math.min(mx,Math.max(0,(C[i]||0)+d));$('c'+i).textContent=C[i];const n=Object.values(C).reduce((a,b)=>a+b,0);$('bar').classList.toggle('on',n>0);$('tot').textContent=M(tot())}
+const KEY='mk_cust';try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');$('n').value=x.n||'';$('p').value=x.p||'';$('a').value=x.a||''}catch(e){}
+function op(){$('sm').textContent=M(tot());$('o').classList.add('on')}function cl(){$('o').classList.remove('on')}
+function send(){const n=$('n').value.trim();if(!n){$('n').focus();return}
+try{localStorage.setItem(KEY,JSON.stringify({n,p:$('p').value,a:$('a').value}))}catch(e){}
+const L=D.items.map((it,i)=>C[i]?`${it.n} ×${C[i]} — ${M(it.p*C[i])}`:'').filter(Boolean).map((s,i)=>`${i+1}. ${s}`);
+const t=`Salam! Sifariş vermək istəyirəm:\n\n${L.join('\n')}\n\nCəmi: ${M(tot())}\n\nAd: ${n}${$('p').value?'\nTelefon: '+$('p').value:''}${$('a').value?'\nÜnvan: '+$('a').value:''}${$('z').value?'\nQeyd: '+$('z').value:''}`;
+location.href='https://wa.me/'+D.wa+'?text='+encodeURIComponent(t)}
+</script></body></html>
