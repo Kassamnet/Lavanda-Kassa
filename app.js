@@ -963,13 +963,23 @@ async function shopPublish() {
   if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
   const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
   try {
-    const hb = { act: 'pub', slug: cfg.shopSlug, token: cfg.shopToken, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone },
-      hd = { ...hb, dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)), ig: (cfg.ig = $('#sp-ig').value.trim()) },
-      base = p => ({ n: p.name, p: p.sell, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, i: p.img || '' });
-    let r, lite = false;
-    try { r = await shopCall({ ...hd, items: sel.map(p => ({ ...base(p), d: p.desc || '', c: p.cat || '', o: p.old > p.sell ? p.old : 0, t: tg(p), im: (p.big || (p.imgs || []).length) ? [p.big || p.img, ...(p.imgs || [])].filter(Boolean) : [] })) }); }
-    catch (e) { if (!['size', 'bad'].includes(e.message)) throw e; lite = true; r = await shopCall({ ...hb, items: sel.map(base) }); }
-    cfg.shopSlug = r.slug; if (r.token) cfg.shopToken = r.token; cfg.shopIds = ids; save(); toast(lite ? 'Dərc olundu, amma əlavə şəkil, təsvir və kateqoriya göndərilmədi (server qəbul etmədi və ya məlumat çox böyükdür)' : 'Mini mağaza dərc olundu', lite ? 'err' : 'ok'); shopModal();
+    const info = { ig: (cfg.ig = $('#sp-ig').value.trim()), dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)) };
+    const hs = async d => { const x = d.split(',')[1], u = Uint8Array.from(atob(x), c => c.charCodeAt(0)); return { h: [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(v => v.toString(16).padStart(2, '0')).join(''), d: x }; };
+    const imgs = {}, items = [];
+    for (const p of sel) {
+      const g = [];
+      for (const u of [p.big || p.img, ...(p.imgs || [])].filter(Boolean).slice(0, 5)) { const x = await hs(u); imgs[x.h] = x.d; g.push(x.h); }
+      items.push({ n: p.name, p: p.sell, o: p.old > p.sell ? p.old : 0, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, d: p.desc || '', c: p.cat || '', t: tg(p), g: [...new Set(g)] });
+    }
+    const mk = async () => { const r = await shopCall({ act: 'new', wa: waNum(cfg.phone) }); cfg.shopSlug = r.slug; cfg.shopToken = r.token; save(); };
+    if (!cfg.shopSlug || !cfg.shopToken) await mk();
+    const run = async () => {
+      const a = { slug: cfg.shopSlug, token: cfg.shopToken }, have = new Set((await shopCall({ act: 'have', ...a })).have || []), miss = Object.keys(imgs).filter(h => !have.has(h));
+      let k = 0; for (const h of miss) { b.textContent = '⏳ ' + (++k) + '/' + miss.length; await shopCall({ act: 'img', ...a, h, d: imgs[h] }); }
+      return shopCall({ act: 'pub', ...a, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone, info, items });
+    };
+    let r; try { r = await run(); } catch (e) { if (e.message !== 'token') throw e; await mk(); r = await run(); }
+    cfg.shopSlug = r.slug; cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
   } catch (e) { toast(shopErr(e), 'err'); b.disabled = false; b.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
 }
 async function shopDel() {
