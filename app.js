@@ -54,7 +54,7 @@ function addToCart(p) {
   const i = cart.find(x => x.id === p.id), q = i ? i.qty : 0;
   if (q + 1 > p.stock) { toast(`Stok kifayət deyil: ${p.name} (${p.stock} ədəd)`, 'err'); return false; }
   i ? i.qty++ : cart.push({ id: p.id, qty: 1 });
-  lastAdded = p.id; rCart(); return true;
+  lastAdded = p.id; rCart(); fx('add'); return true;
 }
 function chg(id, d) {
   const i = cart.find(x => x.id === id), p = products.find(x => x.id === id);
@@ -88,9 +88,12 @@ function payModal(mode) {
   if (!cart.length) return;
   if (!mode) loy = { cid: '', use: 0, ph: '', nf: false };
   payMode = mode || 'cash'; if (payMode === 'deliv') dPayMode = 'paid';
-  const P = price(), t = P.total, cr = payMode === 'credit', dv = payMode === 'deliv', cs = payMode === 'cash';
+  const P = price(), t = P.total, cr = payMode === 'credit', dv = payMode === 'deliv', cs = payMode === 'cash', mx = payMode === 'mix';
   const ly = ptsOn() ? `<div class="lyb"><div class="bar"><input id="lp" type="tel" inputmode="tel" placeholder="⭐ Müştəri nömrəsi (sadiqlik)" value="${esc(loy.ph || '')}"><button class="ic" onclick="loyFind()" aria-label="Tap">🔍</button></div>${loyInfo(P)}</div>` : '';
-  const body = dv
+  const body = mx
+    ? `<label>Nağd (₼)<input id="mc" type="number" inputmode="decimal" step="0.01" min="0" oninput="mxc()"></label>
+    <label>Kart (₼)<input id="mk" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label>`
+    : dv
     ? `<label>Ad Soyad<input id="d-n" maxlength="60" oninput="calc()"></label>
     <label>Telefon<input id="d-p" type="tel" inputmode="tel" maxlength="20" oninput="calc()"></label>
     <label>Ünvan<textarea id="d-a" rows="2" maxlength="200" placeholder="Şəhər, rayon, küçə, bina, mənzil" oninput="calc()"></textarea></label>
@@ -102,11 +105,12 @@ function payModal(mode) {
     <label>İndi ödənilən (₼, ixtiyari)<input id="rcv" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label>`
       : `<label>Alınan məbləğ (₼)<input id="rcv" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label><div class="chips" id="chips"></div>`;
   modal(`<h2>${dv ? 'Çatdırılma sifarişi' : 'Ödəniş'}</h2><div class="big" id="bigt">${money(t)}</div><div class="muted" id="sumr" style="text-align:center;margin:-8px 0 10px"></div>
-  ${ly}<div class="seg"><button class="${cs ? 'on' : ''}" onclick="payModal('cash')">💵 Nağd</button><button class="${cr ? 'on' : ''}" onclick="payModal('credit')">📒 Nisyə</button><button class="${dv ? 'on' : ''}" onclick="payModal('deliv')">🚚 Çatdırılma</button></div>
+  ${ly}<div class="seg"><button class="${cs ? 'on' : ''}" onclick="payModal('cash')">💵 Nağd</button><button class="${cr ? 'on' : ''}" onclick="payModal('credit')">📒 Nisyə</button><button class="${dv ? 'on' : ''}" onclick="payModal('deliv')">🚚 Çatdırılma</button><button class="${mx ? 'on' : ''}" onclick="payModal('mix')">💳 Qarışıq</button></div>
   ${body}<div class="change" id="chv"></div>
   <div class="row2"><button class="btn gh" onclick="closeModal()">Ləğv et</button><button class="btn" id="ok" onclick="finish()" disabled>Təsdiqlə</button></div>`);
   calc();
 }
+function mxc() { const t = price().total, c = r2(parseFloat($('#mc').value) || 0); $('#mk').value = c < t ? r2(t - c) : ''; calc(); }
 function dPay(m) { dPayMode = m; $('#d-pd').classList.toggle('on', m === 'paid'); $('#d-pc').classList.toggle('on', m === 'cod'); calc(); }
 function setRcv(a) { $('#rcv').value = a; calc(); }
 function calc() {
@@ -116,6 +120,11 @@ function calc() {
   if (payMode === 'deliv') {
     $('#chv').textContent = (dPayMode === 'cod' ? 'Kuryer alacaq: ' : 'Ödənilib: ') + money(t);
     $('#ok').disabled = !($('#d-n').value.trim() && $('#d-p').value.trim() && $('#d-a').value.trim()); return;
+  }
+  if (payMode === 'mix') {
+    const mc = r2(parseFloat($('#mc').value) || 0), mk = r2(parseFloat($('#mk').value) || 0), sm = r2(mc + mk);
+    $('#chv').textContent = mk > t ? 'Kart məbləği cəmdən çox ola bilməz' : sm >= t ? 'Qaytarılacaq: ' + money(sm - t) : 'Çatmayan: ' + money(t - sm);
+    $('#ok').disabled = !(sm >= t && mk <= t && mc >= 0 && mk >= 0); return;
   }
   const v = r2(parseFloat($('#rcv').value)), c = $('#cust');
   if (payMode === 'credit') {
@@ -129,25 +138,26 @@ function calc() {
 }
 function finish() {
   const P = price(), t = P.total, dv = payMode === 'deliv', cr = payMode === 'credit';
-  const v = dv ? 0 : r2(parseFloat($('#rcv').value)), c = cr && customers.find(x => x.id === $('#cust').value);
+  const mx = payMode === 'mix', mc = mx ? r2(parseFloat($('#mc').value) || 0) : 0, mk = mx ? r2(parseFloat($('#mk').value) || 0) : 0, v = dv ? 0 : mx ? r2(mc + mk) : r2(parseFloat($('#rcv').value)), c = cr && customers.find(x => x.id === $('#cust').value);
   let d = null;
   if (dv) { d = { name: $('#d-n').value.trim(), phone: $('#d-p').value.trim(), addr: $('#d-a').value.trim(), zip: $('#d-z').value.trim(), pay: dPayMode, st: 'new' }; if (!d.name || !d.phone || !d.addr) return; }
-  else if (v < 0 || (cr ? !(c && v < t) : v < t)) return;
+  else if (v < 0 || (mx && (mk > t || mc < 0 || mk < 0)) || (cr ? !(c && v < t) : v < t)) return;
   if (!cart.length) return;
   for (const i of cart) { const p = products.find(x => x.id === i.id); if (!p || p.stock < i.qty) return toast('Stok kifayət deyil: ' + (p ? p.name : ''), 'err'); }
   const items = P.L.map(l => ({ id: l.p.id, name: l.p.name, barcode: l.p.barcode, qty: l.qty, buy: l.p.buy, sell: l.p.sell, d: l.d }));
   if (P.loy > 0) { let rest = P.loy; items.forEach((it, k) => { const sh = k === items.length - 1 ? rest : Math.min(rest, r2(P.loy * (it.sell * it.qty - it.d) / P.sub)); it.d = r2(it.d + sh); rest = r2(rest - sh); }); }
-  const s = { id: uid(), ts: Date.now(), total: t, paid: v, change: (cr || dv) ? 0 : r2(v - t), method: dv ? 'delivery' : cr ? 'credit' : 'cash', seller: cfg.seller, items };
+  const s = { id: uid(), ts: Date.now(), total: t, paid: v, change: (cr || dv) ? 0 : r2(v - t), method: dv ? 'delivery' : cr ? 'credit' : mx ? 'mix' : 'cash', seller: cfg.seller, items };
   if (cr) { s.cid = c.id; s.cname = c.name; s.debt = r2(t - v); }
   if (dv) s.dlv = d;
+  if (mx) { s.mc = mc; s.mk = mk; }
   const pts0 = P.c ? P.c.pts || 0 : 0;
   if (P.c) { s.lc = P.c.id; s.pu = P.use; s.pe = Math.floor(t * PE()); P.c.pts = pts0 - P.use + s.pe; }
-  const bak = JSON.stringify(products);
+  const bak = JSON.stringify(products), stk0 = {}; cart.forEach(i => { stk0[i.id] = products.find(x => x.id === i.id).stock; });
   cart.forEach(i => { products.find(x => x.id === i.id).stock -= i.qty; });
   sales.push(s);
   if (cr) ledger.push({ id: uid(), cid: c.id, ts: s.ts, amt: s.debt, type: 'debt', sid: s.id });
   if (!save()) { products = JSON.parse(bak); sales.pop(); if (cr) ledger.pop(); if (P.c) P.c.pts = pts0; return; }
-  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true);
+  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true); fx('ok'); lowCheck(stk0);
 }
 function receipt(s, fresh) {
   const rt = s.ret, cr = s.method === 'credit', dv = s.method === 'delivery';
@@ -258,6 +268,24 @@ function range(p) {
   return d.getTime();
 }
 function setP(k) { period = k; rRep(); }
+
+/* ---------- Qrafiklər ---------- */
+function barSvg(lab, val, step) {
+  const mx = Math.max(...val, 1), w = 300, h = 100, bw = w / lab.length;
+  return `<svg viewBox="0 -12 ${w} ${h + 40}" style="width:100%;display:block">${val.map((v, i) => { const bh = v > 0 ? Math.max(v / mx * h, 2) : 0, x = i * bw + bw * .14;
+    return `<rect x="${x}" y="${h - bh}" width="${bw * .72}" height="${bh}" rx="3" style="fill:var(--p)"/>${v > 0 && lab.length <= 8 ? `<text x="${x + bw * .36}" y="${h - bh - 3}" font-size="9" text-anchor="middle" fill="currentColor">${Math.round(v)}</text>` : ''}${i % (step || 1) === 0 ? `<text x="${x + bw * .36}" y="${h + 13}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${lab[i]}</text>` : ''}`; }).join('')}</svg>`;
+}
+function charts(l) {
+  const p2 = n => String(n).padStart(2, '0'), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const days = [...Array(7)].map((_, k) => { const d = new Date(d0); d.setDate(d.getDate() - (6 - k)); return d; });
+  const dv = days.map(d => r2(sales.filter(x => x.ts >= d.getTime() && x.ts < d.getTime() + 864e5).reduce((a, x) => a + x.total, 0)));
+  const hv = [...Array(24)].map(() => 0); l.filter(x => !x.ret).forEach(x => { hv[new Date(x.ts).getHours()]++; });
+  const m = {}; l.filter(x => !x.ret).forEach(x => x.items.forEach(i => { m[i.name] = (m[i.name] || 0) + i.qty; }));
+  const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5), tm = top.length ? top[0][1] : 1;
+  return `<div class="card"><h3 style="margin-top:0">Son 7 gün satış (₼)</h3>${barSvg(days.map(d => p2(d.getDate()) + '.' + p2(d.getMonth() + 1)), dv)}</div>
+  <div class="card"><h3 style="margin-top:0">Ən çox satılan məhsullar</h3>${top.length ? top.map(([n, q]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(n)}</span><b>${q}</b></div><div style="height:8px;border-radius:6px;background:var(--ln,#8882)"><div style="height:8px;border-radius:6px;width:${Math.round(q / tm * 100)}%;background:var(--p)"></div></div></div>`).join('') : '<small>Hələ satış yoxdur</small>'}</div>
+  <div class="card"><h3 style="margin-top:0">Satış saatları</h3>${barSvg(hv.map((_, h) => h), hv, 3)}</div>`;
+}
 function rRep() {
   const l = sales.filter(s => s.ts >= range(period)).sort((a, b) => b.ts - a.ts);
   const sum = (a, f) => r2(a.reduce((x, y) => x + f(y), 0));
@@ -266,11 +294,12 @@ function rRep() {
   <div class="grid"><div class="stat hi"><small>Dövriyyə</small><b>${money(rev)}</b></div>
   <div class="stat"><small>Təxmini qazanc</small><b>${money(pr)}</b></div><div class="stat"><small>Satış sayı</small><b>${l.filter(s => !s.ret).length}</b></div>
   <div class="stat"><small>Satılan ədəd</small><b>${n}</b></div><div class="stat"><small>Ümumi dövriyyə</small><b>${money(sum(sales, s => s.total))}</b></div></div>
+  ${charts(l)}
   <button class="btn" style="margin-top:12px" onclick="aiModal()">🤖 AI məsləhətçi</button>
   <button class="btn" style="margin-top:8px" onclick="dayEnd()">🌙 Günsonu (kassanı bağla)</button>
   <button class="btn gh" style="margin-top:8px" onclick="exportSales()">📥 Satışları CSV-yə yüklə</button>
   ${bySeller(l)}<h3>Satış tarixçəsi</h3>
-  ${l.slice(0, 100).map(s => `<div class="card item" onclick="showSale('${s.id}')"><div class="grow"><b>${dt(s.ts)}</b><small>${s.items.reduce((a, i) => a + i.qty, 0)} ədəd • ${esc(s.seller || '')}${s.method === 'credit' ? ' • nisyə' : ''}${s.ret ? ' • qaytarma' : ''}${s.method === 'delivery' ? ' • çatdırılma' : ''}</small></div><b>${money(s.total)}</b></div>`).join('') || '<div class="empty">Bu dövrdə satış yoxdur</div>'}
+  ${l.slice(0, 100).map(s => `<div class="card item" onclick="showSale('${s.id}')"><div class="grow"><b>${dt(s.ts)}</b><small>${s.items.reduce((a, i) => a + i.qty, 0)} ədəd • ${esc(s.seller || '')}${s.method === 'credit' ? ' • nisyə' : ''}${s.ret ? ' • qaytarma' : ''}${s.method === 'delivery' ? ' • çatdırılma' : ''}${s.method === 'mix' ? '  ·  💳 qarışıq' : ''}</small></div><b>${money(s.total)}</b></div>`).join('') || '<div class="empty">Bu dövrdə satış yoxdur</div>'}
   ${l.length > 100 ? '<small>Son 100 satış göstərilir. Hamısı CSV-dədir.</small>' : ''}`;
 }
 function showSale(id) { receipt(sales.find(s => s.id === id), false); }
@@ -290,7 +319,7 @@ function exportSales() {
   const rows = [['Tarix', 'Satış №', 'Məhsul', 'Barkod', 'Say', 'Alış qiyməti', 'Satış qiyməti', 'Cəm', 'Təxmini qazanc', 'Satıcı', 'Ödəniş']];
   sales.filter(s => s.ts >= range(period)).sort((a, b) => a.ts - b.ts).forEach(s => {
     const no = sales.indexOf(s) + 1;
-    s.items.forEach(i => rows.push([dt(s.ts), no, i.name, i.barcode, i.qty, i.buy, i.sell, r2(i.sell * i.qty - (i.d || 0)), r2((i.sell - i.buy) * i.qty - (i.d || 0)), s.seller || '', s.ret ? 'Qaytarma' : s.method === 'delivery' ? 'Çatdırılma' : s.method === 'credit' ? 'Nisyə' : 'Nağd']));
+    s.items.forEach(i => rows.push([dt(s.ts), no, i.name, i.barcode, i.qty, i.buy, i.sell, r2(i.sell * i.qty - (i.d || 0)), r2((i.sell - i.buy) * i.qty - (i.d || 0)), s.seller || '', s.ret ? 'Qaytarma' : s.method === 'delivery' ? 'Çatdırılma' : s.method === 'credit' ? 'Nisyə' : s.method === 'mix' ? 'Qarışıq' : 'Nağd']));
   });
   if (rows.length < 2) return toast('Bu dövrdə satış yoxdur', 'err');
   dl(`satislar-${period}-${today()}.csv`, csv(rows), 'text/csv;charset=utf-8'); toast('CSV yükləndi', 'ok');
@@ -335,11 +364,16 @@ function rSet() {
   <label class="btn gh" style="text-align:center;margin:0 0 12px;font-size:15px;color:var(--p)">📂 Nüsxədən bərpa et<input type="file" accept=".json,application/json" hidden onchange="restore(event)"></label>
   <button class="btn gh" onclick="exportProducts()">📥 Məhsulları CSV-yə yüklə</button><br>
   <button class="btn er" onclick="wipe()">🗑 Bütün məlumatları sil</button></div>
+  <div class="card"><h2>Səs, titrəyiş və bildiriş</h2>
+  <label class="chk"><input type="checkbox" ${cfg.fx !== false ? 'checked' : ''} onchange="cfg.fx = this.checked; save()"> Səs və titrəyiş</label>
+  <label>Stok xəbərdarlığı həddi (ədəd)<input type="number" min="0" value="${cfg.low ?? LOW}" onchange="cfg.low = Math.max(0, parseInt(this.value) || 0); save()"></label>
+  <button class="btn gh" onclick="notifAsk()">🔔 Stok bildirişlərini aç</button>
+  <small>${'Notification' in window ? (Notification.permission === 'granted' ? 'Bildirişlər açıqdır.' : Notification.permission === 'denied' ? 'Bildiriş brauzerdə bloklanıb, telefonun ayarlarından icazə verin.' : 'Hələ icazə verilməyib.') : 'Bu cihaz bildirişi dəstəkləmir.'}</small></div>
   ${secCards()}
   ${dp ? '<div class="card"><button class="btn" onclick="install()">📲 Ana ekrana quraşdır</button></div>' : ''}
   <div class="card"><h2>Modullar</h2>
   <div class="item"><div class="grow"><b>🧾 Rəsmi fiskal çek</b><small>Hələ qoşulmayıb. Qəbzlər qeyri-fiskaldır.</small></div><span class="badge wa">Qoşulmayıb</span></div><hr style="border:0;border-top:1px solid var(--ln)">
-  <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Hələ qoşulmayıb. Yalnız nağd ödəniş.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
+  <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Terminal qoşulmayıb. Qarışıq ödənişdə kart məbləği əl ilə qeyd olunur.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
   <p class="muted" style="text-align:center">Mağaza Kassası v1.8 • AZN</p>`;
 }
 
@@ -438,6 +472,7 @@ function custDel(id) {
 let retQ = {}, dayD = {};
 const payLines = s => s.ret ? [['Qaytarılan nağd', s.cash], ...(s.debtCut ? [['Borcdan silindi', s.debtCut]] : [])]
   : s.method === 'delivery' ? [[s.dlv.pay === 'cod' ? 'Kuryer alacaq' : 'Ödənilib (online)', s.total]]
+  : s.method === 'mix' ? [['Nağd', s.mc], ['Kart', s.mk], ['Qaytarılan', s.change]]
   : s.method === 'credit' ? [['İndi ödənilən', s.paid], ['Borc: ' + (s.cname || ''), s.debt]] : [['Nağd', s.paid], ['Qaytarılan', s.change]];
 const rText = s => [`🧾 ${cfg.shop}${s.ret ? ' (QAYTARMA)' : ''}`, dt(s.ts) + (s.seller ? ' • ' + s.seller : ''), '──────────',
   ...s.items.map(i => `${i.name} ×${Math.abs(i.qty)} — ${money(i.sell * i.qty)}`), '──────────', ...(dsum(s) ? ['Endirim: ' + money(-dsum(s))] : []), `CƏMİ: ${money(s.total)}`, ...(s.pe ? ['⭐ Qazanılan xal: +' + s.pe] : []),
@@ -481,10 +516,10 @@ function dayEnd() {
   const f = range('day'), l = sales.filter(s => s.ts >= f), sl = l.filter(s => !s.ret), rt = l.filter(s => s.ret);
   const sum = (a, fn) => r2(a.reduce((x, y) => x + fn(y), 0)), last = (cfg.closings || []).slice(-1)[0];
   dayD = { ts: Date.now(), n: sl.length, rev: sum(l, s => s.total), prof: sum(l, s => sum(s.items, i => (i.sell - i.buy) * i.qty - (i.d || 0))),
-    cashIn: sum(sl, s => s.paid - s.change), credit: sum(sl, s => s.debt || 0), debtPaid: sum(ledger.filter(e => e.ts >= f && e.type === 'pay' && !e.sid), e => e.amt),
+    cashIn: sum(sl, s => s.method === 'mix' ? s.mc - s.change : s.paid - s.change), cardIn: sum(sl, s => s.mk || 0), credit: sum(sl, s => s.debt || 0), debtPaid: sum(ledger.filter(e => e.ts >= f && e.type === 'pay' && !e.sid), e => e.amt),
     refunds: sum(rt, s => s.cash), courier: sum(sales.filter(s => !s.ret && s.dlv && s.dlv.col >= f), s => s.total), open: last ? last.counted : 0 };
   const R = (k, v) => `<div><span>${k}</span><span>${v}</span></div>`, d = dayD;
-  modal(`<h2>🌙 Günsonu</h2><div class="rc">${R('Satış sayı', d.n)}${R('Dövriyyə (xalis)', money(d.rev))}${R('Təxmini qazanc', money(d.prof))}<hr>${R('Nağd satışlar', money(d.cashIn))}${R('Borc ödənişləri', money(d.debtPaid))}${R('Kuryerdən nağd', money(d.courier))}${R('Qaytarılan nağd', '−' + money(d.refunds))}${R('Nisyə verildi', money(d.credit))}</div>
+  modal(`<h2>🌙 Günsonu</h2><div class="rc">${R('Satış sayı', d.n)}${R('Dövriyyə (xalis)', money(d.rev))}${R('Təxmini qazanc', money(d.prof))}<hr>${R('Nağd satışlar', money(d.cashIn))}${R('Kart satışlar', money(d.cardIn))}${R('Borc ödənişləri', money(d.debtPaid))}${R('Kuryerdən nağd', money(d.courier))}${R('Qaytarılan nağd', '−' + money(d.refunds))}${R('Nisyə verildi', money(d.credit))}</div>
   <label>Açılış kassası (₼)<input id="de-o" type="number" inputmode="decimal" step="0.01" value="${d.open}" oninput="deCalc()"></label>
   <label>Kassada faktiki nağd (₼)<input id="de-c" type="number" inputmode="decimal" step="0.01" oninput="deCalc()"></label>
   <div class="change" id="de-x"></div>
@@ -1024,9 +1059,55 @@ applyCfg(); updNet(); go('sell'); licInit();
 
 /* ---------- İlk açılış bələdçisi ---------- */
 function tour(i = 0) {
-  const S = [['🛒', 'Satış', 'Barkodu skan edin və ya məhsul adını yazın, sonra "Ödənişə keç" basın.'], ['📦', 'Məhsullar', 'Məhsul, şəkil, qiymət və stok burada idarə olunur.'], ['🌐', 'Mini mağaza', 'Məhsulları dərc edib linki müştərilərə göndərin, sifarişlər WhatsApp-a gəlir.'], ['📊', 'Hesabat', 'Satış, mənfəət və gün sonu hesabatı.'], ['⚙️', 'Parametrlər', 'Mağaza adı, telefon, PIN və ehtiyat nüsxə burada.']];
+  const S = [['🛒', 'Satış', 'Barkodu skan edin və ya məhsul adını yazın, sonra "Ödənişə keç" basın.'], ['📦', 'Məhsullar', 'Məhsul, şəkil, qiymət və stok burada idarə olunur.'], ['🌐', 'Mini mağaza', 'Məhsulları dərc edib linki müştərilərə göndərin, sifarişlər WhatsApp-a gəlir.'], ['📊', 'Hesabat', 'Satış, mənfəət və gün sonu hesabatı.'], ['⚙️', 'Parametrlər', 'Mağaza adı, telefon, PIN və ehtiyat nüsxə burada. Lisenziya xidməti üçün mağaza adı, telefon və son istifadə tarixi serverə göndərilir.']];
   if (i >= S.length) { localStorage.setItem('mk_tour', '1'); return closeModal(); }
   const s = S[i];
   modal(`<div style="text-align:center"><div style="font-size:52px">${s[0]}</div><h2>${s[1]}</h2><p class="muted">${s[2]}</p><small>${i + 1} / ${S.length}</small></div><div class="row2" style="margin-top:12px"><button class="btn gh" onclick="localStorage.setItem('mk_tour','1');closeModal()">Keç</button><button class="btn" onclick="tour(${i + 1})">${i + 1 < S.length ? 'Növbəti' : 'Başla'}</button></div>`);
 }
 if (!localStorage.getItem('mk_tour')) setTimeout(() => { if (!$('#lock').children.length) tour(); }, 1200);
+
+/* ---------- Lisenziya xidməti: anonim sayğac ---------- */
+const CL_URL = 'https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-clients';
+function pingSrv() {
+  const k = localStorage.getItem('mk_lic');
+  if (!k || Date.now() - (+localStorage.getItem('mk_ping') || 0) < 6 * 36e5) return;
+  fetch(CL_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-license': k }, body: JSON.stringify({ act: 'ping', shop: cfg.shop, phone: cfg.phone, v: 'v16' }) })
+    .then(r => { if (r.ok) localStorage.setItem('mk_ping', Date.now()); }).catch(() => {});
+}
+setTimeout(pingSrv, 5000);
+
+/* ---------- Səs, animasiya, stok bildirişləri ---------- */
+let AC; const FXON = () => cfg.fx !== false;
+function tone(f, d, t0) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (t0 || 0); o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) { } }
+function fx(k) {
+  if (!FXON()) return;
+  if (k === 'add') { tone(1100, .05); navigator.vibrate && navigator.vibrate(10); return; }
+  tone(660, .1); tone(880, .12, .1); tone(1320, .22, .22); navigator.vibrate && navigator.vibrate([30, 40, 70]);
+  if (!document.getElementById('okfx-css')) { const st = document.createElement('style'); st.id = 'okfx-css'; st.textContent = '#okfx{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;pointer-events:none}#okfx div{width:120px;height:120px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px #16a34a80;animation:okin 1s ease-out forwards}@keyframes okin{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.1);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}'; document.head.appendChild(st); }
+  const e = document.createElement('div'); e.id = 'okfx'; e.innerHTML = '<div><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'; document.body.appendChild(e); setTimeout(() => e.remove(), 1000);
+}
+const LOWAT = () => cfg.low ?? LOW;
+function notify(title, body, tag) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const o = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag, renotify: true };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r => r.showNotification(title, o)).catch(() => new Notification(title, o)); else new Notification(title, o);
+  } catch (e) { }
+}
+async function notifAsk() {
+  if (!('Notification' in window)) return toast('Bu cihaz bildirişi dəstəkləmir', 'err');
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? 'Bildirişlər açıldı' : 'Bildiriş icazəsi verilmədi', r === 'granted' ? 'ok' : 'err');
+  if (r === 'granted') notify('KassamNet', 'Bildirişlər işləyir ✓', 'test');
+  rSet();
+}
+function lowCheck(before) {
+  const L = LOWAT();
+  products.filter(p => before[p.id] > L && p.stock <= L).forEach(p => notify(p.stock <= 0 ? 'Stok bitdi' : 'Stok azdır', p.stock <= 0 ? p.name + ': qalmayıb' : p.name + ': ' + p.stock + ' ədəd qalıb', 'low-' + p.id));
+}
+function lowDaily() {
+  const L = LOWAT(), n = products.filter(p => p.stock <= L).length, d = new Date().toDateString();
+  if (!n || localStorage.getItem('mk_lowd') === d || !('Notification' in window) || Notification.permission !== 'granted') return;
+  notify('Stok xəbərdarlığı', n + ' məhsulun stoku azdır', 'low-daily'); localStorage.setItem('mk_lowd', d);
+}
+setTimeout(lowDaily, 6000);
