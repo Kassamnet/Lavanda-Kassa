@@ -1,3 +1,5 @@
+/* xəta paneli: nəsə sınsa ekranda səbəbi görünür */
+addEventListener('error', e => { try { let b = document.getElementById('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:80px;z-index:200;background:#b91c1c;color:#fff;padding:10px 12px;border-radius:12px;font-size:12px'; b.onclick = () => b.remove(); document.body.appendChild(b); } b.textContent = '⚠ ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'; } catch (x) { } });
 'use strict';
 /* Mağaza Kassası — məlumatlar yalnız bu cihazın brauzerində (localStorage) saxlanılır. */
 const $ = s => document.querySelector(s);
@@ -5,6 +7,7 @@ const K = { p: 'mk_products', s: 'mk_sales', c: 'mk_cfg', b: 'mk_lastbackup', u:
 const LOW = 5;
 const ld = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 let products = ld(K.p, []), sales = ld(K.s, []), cfg = ld(K.c, { shop: 'Mağaza Kassası' });
+if (!Array.isArray(products)) products = []; if (!Array.isArray(sales)) sales = []; sales.forEach(x => { if (!Array.isArray(x.items)) x.items = []; });
 let cart = [], view = 'sell', period = 'day', persisted = false, dp = null;
 let customers = ld(K.u, []), ledger = ld(K.l, []), unlocked = false, payMode = 'cash', selCust = '', lastAdded = '', formImg = '', hold = false, pend = null, pendCode = '';
 fixCfg();
@@ -54,7 +57,7 @@ function addToCart(p) {
   const i = cart.find(x => x.id === p.id), q = i ? i.qty : 0;
   if (q + 1 > p.stock) { toast(`Stok kifayət deyil: ${p.name} (${p.stock} ədəd)`, 'err'); return false; }
   i ? i.qty++ : cart.push({ id: p.id, qty: 1 });
-  lastAdded = p.id; rCart(); fx('add'); return true;
+  lastAdded = p.id; rCart(); try { fx('add'); } catch (e) { } return true;
 }
 function chg(id, d) {
   const i = cart.find(x => x.id === id), p = products.find(x => x.id === id);
@@ -70,7 +73,7 @@ function rCart() {
     ? rows.map(({ i, p }) => `<div class="card item${p.id === lastAdded ? ' pop' : ''}"><div class="grow"><b>${esc(p.name)}</b><small>${money(p.sell)} × ${i.qty} = ${money(p.sell * i.qty)}${promoTag(p, i.qty)}</small></div><div class="qty"><button onclick="chg('${p.id}',-1)" aria-label="Azalt">−</button><span>${i.qty}</span><button onclick="chg('${p.id}',1)" aria-label="Artır">+</button></div></div>`).join('') +
       '<button class="btn gh" style="margin-top:12px" onclick="clearCart()">Səbəti təmizlə</button>'
     : '<div class="empty">Səbət boşdur<br><small>Barkodu skan edin və ya məhsul axtarın</small></div>';
-  $('#tot').textContent = money(total()); $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + cfg.seller; { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } rQs();
+  try { $('#tot').textContent = money(total()); } catch (e) { $('#tot').textContent = money(rows.reduce((a, r) => a + r.p.sell * r.i.qty, 0)); } $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + (cfg.seller || 'Kassir'); { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } try { rQs(); } catch (e) { } try { custBadge(); } catch (e) { }
 }
 function pick(id) { const p = products.find(x => x.id === id); if (p && addToCart(p)) { $('#q').value = ''; $('#sug').innerHTML = ''; } }
 $('#q').oninput = e => {
@@ -152,12 +155,12 @@ function finish() {
   if (mx) { s.mc = mc; s.mk = mk; }
   const pts0 = P.c ? P.c.pts || 0 : 0;
   if (P.c) { s.lc = P.c.id; s.pu = P.use; s.pe = Math.floor(t * PE()); P.c.pts = pts0 - P.use + s.pe; }
-  const bak = JSON.stringify(products), stk0 = {}; cart.forEach(i => { stk0[i.id] = products.find(x => x.id === i.id).stock; });
+  const bak = JSON.stringify(products), stk0 = {}; cart.forEach(i => { stk0[i.id] = (products.find(x => x.id === i.id) || {}).stock; });
   cart.forEach(i => { products.find(x => x.id === i.id).stock -= i.qty; });
   sales.push(s);
   if (cr) ledger.push({ id: uid(), cid: c.id, ts: s.ts, amt: s.debt, type: 'debt', sid: s.id });
   if (!save()) { products = JSON.parse(bak); sales.pop(); if (cr) ledger.pop(); if (P.c) P.c.pts = pts0; return; }
-  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true); fx('ok'); lowCheck(stk0);
+  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true); try { fx('ok'); lowCheck(stk0); } catch (e) { }
 }
 function receipt(s, fresh) {
   const rt = s.ret, cr = s.method === 'credit', dv = s.method === 'delivery';
@@ -177,7 +180,7 @@ async function openScan(m) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return toast('Kamera üçün HTTPS bağlantısı lazımdır', 'err');
   if (!('BarcodeDetector' in window)) return toast('Bu brauzer skaneri dəstəkləmir. Android Chrome istifadə edin və ya barkodu əl ilə yazın.', 'err');
   try {
-    const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
+    const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'];
     const sup = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : want;
     det = new BarcodeDetector({ formats: want.filter(f => sup.includes(f)) });
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
@@ -204,6 +207,12 @@ function beep(bad) {
   } catch (e) { }
 }
 function onCode(c) {
+  if (mode === 'sell' && String(c).startsWith('KN1|')) {
+    const cu = customers.find(x => x.id === String(c).slice(4));
+    if (!cu) { beep(true); $('#smsg').textContent = 'Müştəri kartı tapılmadı'; return; }
+    loy = { cid: cu.id, use: 0, ph: cu.phone || '', nf: false }; beep(); closeScan(); rCart();
+    return toast(cu.name + ' · ' + (cu.pts || 0) + ' xal' + (bal(cu.id) > 0 ? ' · borc ' + money(bal(cu.id)) : ''), 'ok');
+  }
   if (mode === 'sell') {
     const p = byCode(c);
     if (cfg.confirmScan !== false) return scanAsk(c, p);
@@ -280,7 +289,7 @@ function charts(l) {
   const days = [...Array(7)].map((_, k) => { const d = new Date(d0); d.setDate(d.getDate() - (6 - k)); return d; });
   const dv = days.map(d => r2(sales.filter(x => x.ts >= d.getTime() && x.ts < d.getTime() + 864e5).reduce((a, x) => a + x.total, 0)));
   const hv = [...Array(24)].map(() => 0); l.filter(x => !x.ret).forEach(x => { hv[new Date(x.ts).getHours()]++; });
-  const m = {}; l.filter(x => !x.ret).forEach(x => x.items.forEach(i => { m[i.name] = (m[i.name] || 0) + i.qty; }));
+  const m = {}; l.filter(x => !x.ret).forEach(x => (x.items || []).forEach(i => { m[i.name] = (m[i.name] || 0) + i.qty; }));
   const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5), tm = top.length ? top[0][1] : 1;
   return `<div class="card"><h3 style="margin-top:0">Son 7 gün satış (₼)</h3>${barSvg(days.map(d => p2(d.getDate()) + '.' + p2(d.getMonth() + 1)), dv)}</div>
   <div class="card"><h3 style="margin-top:0">Ən çox satılan məhsullar</h3>${top.length ? top.map(([n, q]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(n)}</span><b>${q}</b></div><div style="height:8px;border-radius:6px;background:var(--ln,#8882)"><div style="height:8px;border-radius:6px;width:${Math.round(q / tm * 100)}%;background:var(--p)"></div></div></div>`).join('') : '<small>Hələ satış yoxdur</small>'}</div>
@@ -454,6 +463,7 @@ function custView(id) {
   modal(`<h2>${esc(c.name)}</h2><small>${esc(c.phone || '')} • ⭐ ${c.pts || 0} xal</small><div class="big" style="color:var(${b > 0 ? '--er' : '--ok'})">${money(b)}</div>
   ${b > 0 ? `<label>Ödəniş məbləği (₼)<input id="cp" type="number" inputmode="decimal" step="0.01" min="0" value="${b}"></label><button class="btn" onclick="custPay('${id}')">💵 Ödəniş qəbul et</button><br>` : ''}
   <div class="rc">${es.slice(0, 30).map(e => `<div><span>${dt(e.ts)} ${e.type === 'debt' ? 'borc' : 'ödəniş'}</span><span>${e.type === 'debt' ? '+' : '−'}${money(e.amt)}</span></div>`).join('')}</div>
+  <button class="btn" style="margin-bottom:8px" onclick="custCard('${id}')">💳 Müştəri kartı (QR)</button>
   <div class="row2"><button class="btn gh" onclick="custList()">Geri</button>${b === 0 ? `<button class="btn er" onclick="custDel('${id}')">Sil</button>` : '<span></span>'}</div>`);
 }
 function custPay(id) {
@@ -558,7 +568,7 @@ function pickImg(e) {
   im.onerror = () => toast('Şəkil açılmadı', 'err'); im.src = u;
 }
 function rQs() {
-  const m = {}; sales.forEach(s => s.items.forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; }));
+  const m = {}; sales.forEach(s => (s.items || []).forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; }));
   const top = Object.entries(m).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).map(e => e[0]);
   const pin = products.filter(p => p.quick || !p.barcode).sort((a, b) => a.name.localeCompare(b.name, 'az')).map(p => p.id);
   const l = [...new Set([...pin, ...top])].slice(0, 12).map(id => products.find(p => p.id === id)).filter(Boolean);
@@ -785,9 +795,10 @@ const WD = [[1, 'B.e'], [2, 'Ç.a'], [3, 'Ç'], [4, 'C.a'], [5, 'C'], [6, 'Ş'],
 const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 const promoOn = pr => { const ds = todayStr(); return (!pr.from || ds >= pr.from) && (!pr.to || ds <= pr.to) && (!(pr.wd || []).length || pr.wd.includes(new Date().getDay())); };
 const promoSt = pr => { const ds = todayStr(); return pr.to && ds > pr.to ? 'bitib' : pr.from && ds < pr.from ? 'gözləyir' : promoOn(pr) ? 'aktiv' : 'bu gün deyil'; };
-function bestPromo(p, qty) {
+function bestPromo(p, qty) { try { return bestPromo0(p, qty); } catch (e) { return { d: 0, n: '' }; } }
+function bestPromo0(p, qty) {
   let best = { d: 0, n: '' };
-  (cfg.promos || []).filter(pr => promoOn(pr) && (pr.pid ? pr.pid === p.id : pr.type === 'pct')).forEach(pr => {
+  (Array.isArray(cfg.promos) ? cfg.promos : []).filter(pr => promoOn(pr) && (pr.pid ? pr.pid === p.id : pr.type === 'pct')).forEach(pr => {
     const d = pr.type === 'bogo' ? Math.floor(qty / (pr.x + pr.y)) * pr.y * p.sell : pr.type === 'pct' ? p.sell * qty * pr.v / 100 : Math.max(0, p.sell - pr.v) * qty;
     if (d > best.d) best = { d: r2(d), n: pr.name };
   });
@@ -991,7 +1002,7 @@ function shopModal() {
   ${pub ? '<button class="btn er" style="margin-top:8px" onclick="shopDel()">🗑 Linki sil</button>' : ''}
   <small>Stok və qiymət dəyişəndə "Yenilə" basın. Müştəri səhifəsində stok təxminidir.</small>`);
 }
-function tg(p) { const m = {}; sales.forEach(s => s.items.forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; })); const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (top.includes(p.id)) return 'b'; const c = parseInt(String(p.id).slice(0, -4), 36); return c > 1e12 && Date.now() - c < 14 * 864e5 ? 'n' : ''; }
+function tg(p) { const m = {}; sales.forEach(s => (s.items || []).forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; })); const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (top.includes(p.id)) return 'b'; const c = parseInt(String(p.id).slice(0, -4), 36); return c > 1e12 && Date.now() - c < 14 * 864e5 ? 'n' : ''; }
 async function shopPublish() {
   if (!cfg.phone) return toast('Əvvəlcə Parametrlər → Mağaza bölməsində telefon nömrəsi yazın', 'err');
   const ids = [...document.querySelectorAll('.sp')].filter(e => e.checked).map(e => e.value), sel = ids.map(id => products.find(p => p.id === id)).filter(Boolean);
@@ -1111,3 +1122,26 @@ function lowDaily() {
   notify('Stok xəbərdarlığı', n + ' məhsulun stoku azdır', 'low-daily'); localStorage.setItem('mk_lowd', d);
 }
 setTimeout(lowDaily, 6000);
+
+/* ---------- Müştəri kartı (QR) ---------- */
+function custBadge() {
+  const c = loy.cid && customers.find(x => x.id === loy.cid); if (!c) return; const b = bal(c.id);
+  $('#cartl').insertAdjacentHTML('afterbegin', `<div class="card item" style="border:1.5px solid var(--p)"><div class="grow"><b>💳 ${esc(c.name)}</b><small>${c.pts || 0} xal${PV() > 0 ? ' · ' + money((c.pts || 0) * PV()) : ''}${b > 0 ? ' · borc ' + money(b) : ''}</small></div><button class="btn gh" style="width:auto;padding:6px 12px" onclick="loy = { cid: '', use: 0, ph: '', nf: false }; rCart()">✕</button></div>`);
+}
+function custCard(id) {
+  const c = customers.find(x => x.id === id); if (!c) return;
+  modal(`<div style="background:linear-gradient(135deg,#14111f,#6d4fd8);color:#fff;border-radius:20px;padding:18px;text-align:center"><div style="font-weight:800;font-size:18px">${esc(cfg.shop)}</div><small style="opacity:.8">Sadiqlik kartı</small><div style="background:#fff;border-radius:14px;padding:12px;margin:14px auto;width:210px">${QR.svg('KN1|' + id)}</div><b style="font-size:17px">${esc(c.name)}</b><div style="opacity:.8">${esc(c.phone || '')}</div></div>
+  <div class="row2" style="margin-top:12px"><button class="btn gh" onclick="custView('${id}')">Geri</button><button class="btn" onclick="cardShare('${id}')">📤 Paylaş</button></div>`);
+}
+async function cardShare(id) {
+  const c = customers.find(x => x.id === id), M = QR.make('KN1|' + id); if (!c || !M) return;
+  const W = 600, H = 380, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#14111f'); g.addColorStop(1, '#6d4fd8'); x.fillStyle = g; rr(x, 0, 0, W, H, 28); x.fill();
+  x.fillStyle = '#fff'; x.font = '800 34px sans-serif'; x.fillText(fitText(x, cfg.shop, 330), 36, 70);
+  x.font = '500 20px sans-serif'; x.globalAlpha = .8; x.fillText('Sadiqlik kartı', 36, 102); x.globalAlpha = 1;
+  x.font = '700 30px sans-serif'; x.fillText(fitText(x, c.name, 330), 36, 290); x.font = '500 22px sans-serif'; x.fillText(c.phone || '', 36, 326);
+  const n = M.length, px = Math.floor(260 / (n + 4)), z = (n + 4) * px, ox = W - z - 30, oy = (H - z) / 2;
+  x.fillStyle = '#fff'; rr(x, ox, oy, z, z, 16); x.fill(); x.fillStyle = '#000';
+  M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 2) * px, oy + (j + 2) * px, px, px); }));
+  const b = await toBlob(cv); if (b) shareFiles([new File([b], 'kart.png', { type: 'image/png' })], cfg.shop + ' sadiqlik kartı');
+}
