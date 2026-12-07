@@ -10,6 +10,9 @@ let products = ld(K.p, []), sales = ld(K.s, []), cfg = ld(K.c, { shop: 'Mağaza 
 if (!Array.isArray(products)) products = []; if (!Array.isArray(sales)) sales = []; sales.forEach(x => { if (!Array.isArray(x.items)) x.items = []; });
 let cart = [], view = 'sell', period = 'day', persisted = false, dp = null;
 let customers = ld(K.u, []), ledger = ld(K.l, []), unlocked = false, payMode = 'cash', selCust = '', lastAdded = '', formImg = '', hold = false, pend = null, pendCode = '';
+const toArr = v => Array.isArray(v) ? v : (v && typeof v === 'object') ? Object.values(v) : [];
+products = toArr(products).filter(x => x && typeof x === 'object'); sales = toArr(sales).filter(x => x && typeof x === 'object'); customers = toArr(customers).filter(x => x && typeof x === 'object'); ledger = toArr(ledger).filter(x => x && typeof x === 'object');
+if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) cfg = { shop: 'Mağaza Kassası' };
 fixCfg();
 
 /* Ayrıca modullar: hazırda QOŞULMAYIB. Gələcəkdə fiskal çek / bank terminalı buraya bağlanacaq. */
