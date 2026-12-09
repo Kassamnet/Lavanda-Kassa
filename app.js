@@ -76,7 +76,7 @@ function rCart() {
     ? rows.map(({ i, p }) => `<div class="card item${p.id === lastAdded ? ' pop' : ''}"><div class="grow"><b>${esc(p.name)}</b><small>${money(p.sell)} × ${i.qty} = ${money(p.sell * i.qty)}${promoTag(p, i.qty)}</small></div><div class="qty"><button onclick="chg('${p.id}',-1)" aria-label="Azalt">−</button><span>${i.qty}</span><button onclick="chg('${p.id}',1)" aria-label="Artır">+</button></div></div>`).join('') +
       '<button class="btn gh" style="margin-top:12px" onclick="clearCart()">Səbəti təmizlə</button>'
     : '<div class="empty">Səbət boşdur<br><small>Barkodu skan edin və ya məhsul axtarın</small></div>';
-  try { $('#tot').textContent = money(total()); } catch (e) { $('#tot').textContent = money(rows.reduce((a, r) => a + r.p.sell * r.i.qty, 0)); } $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + (cfg.seller || 'Kassir'); { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } try { rQs(); } catch (e) { } try { custBadge(); } catch (e) { }
+  try { $('#tot').textContent = money(total()); } catch (e) { $('#tot').textContent = money(rows.reduce((a, r) => a + r.p.sell * r.i.qty, 0)); } $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + (cfg.seller || 'Kassir'); { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } try { rQs(); } catch (e) { } try { custBadge(); } catch (e) { } try { ordBadge(); } catch (e) { }
 }
 function pick(id) { const p = products.find(x => x.id === id); if (p && addToCart(p)) { $('#q').value = ''; $('#sug').innerHTML = ''; } }
 $('#q').oninput = e => {
@@ -1000,6 +1000,8 @@ function shopModal() {
   ${pub ? `<div class="aia" style="word-break:break-all"><b>Müştəri linki:</b><br>${esc(shopLink())}</div><div class="row3"><button class="btn gh" onclick="shopCopy()">📋 Kopyala</button><button class="btn gh" onclick="shopShare()">📤 Paylaş</button><button class="btn gh" onclick="shopQr()">🖨 QR</button></div>`
     : '<small>Müştəri linki açıb məhsulları şəkil və qiymətlə görür, sifarişi WhatsApp ilə sizə göndərir. Məhsulları seçib dərc edin. Mağaza telefonu Parametrlərdə yazılmalıdır.</small>'}
   <div class="row2"><label>Çatdırılma qiyməti (₼)<input id="sp-dl" type="number" inputmode="decimal" min="0" step="0.01" value="${cfg.dlv || ''}"></label><label>Instagram<input id="sp-ig" placeholder="@hesab" value="${esc(cfg.ig || '')}"></label></div>
+  <label>Kuponlar (hər sətirdə bir kupon: KOD 10% və ya KOD 5₼, sonda minimum məbləğ yaza bilərsiniz)<textarea id="sp-cp" rows="3" placeholder="YAZ10 10%&#10;SALAM 5₼ 30" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--ln);border-radius:12px;background:var(--c);color:var(--t);margin-top:4px">${esc(cfg.cpText || '')}</textarea></label>
+  <button class="btn gh" onclick="ordModal()">🛍 Mini mağaza sifarişləri</button>
   <div class="cl">${l.map(p => `<label class="chk"><input type="checkbox" class="sp" value="${p.id}"${on(p) ? ' checked' : ''}><span class="grow">${esc(p.name)}</span><b>${money(p.sell)}</b></label>`).join('')}</div>
   <div class="row2"><button class="btn gh" onclick="closeModal()">Bağla</button><button class="btn" id="sp-go" onclick="shopPublish()">${pub ? '🔄 Yenilə' : '🚀 Dərc et'}</button></div>
   ${pub ? '<button class="btn er" style="margin-top:8px" onclick="shopDel()">🗑 Linki sil</button>' : ''}
@@ -1012,7 +1014,8 @@ async function shopPublish() {
   if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
   const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
   try {
-    const info = { ig: (cfg.ig = $('#sp-ig').value.trim()), dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)) };
+    const info = { ig: (cfg.ig = $('#sp-ig').value.trim()), dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)), cp: [] };
+    cfg.cpText = $('#sp-cp').value;
     const hs = async d => { const x = d.split(',')[1], u = Uint8Array.from(atob(x), c => c.charCodeAt(0)); return { h: [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(v => v.toString(16).padStart(2, '0')).join(''), d: x }; };
     const imgs = {}, items = [];
     for (const p of sel) {
@@ -1025,7 +1028,7 @@ async function shopPublish() {
     const run = async () => {
       const a = { slug: cfg.shopSlug, token: cfg.shopToken }, have = new Set((await shopCall({ act: 'have', ...a })).have || []), miss = Object.keys(imgs).filter(h => !have.has(h));
       let k = 0; for (const h of miss) { b.textContent = '⏳ ' + (++k) + '/' + miss.length; await shopCall({ act: 'img', ...a, h, d: imgs[h] }); }
-      return shopCall({ act: 'pub', ...a, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone, info, items });
+      info.cp = await cpHash(cfg.cpText, cfg.shopSlug); return shopCall({ act: 'pub', ...a, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone, info, items });
     };
     let r; try { r = await run(); } catch (e) { if (e.message !== 'token') throw e; await mk(); r = await run(); }
     cfg.shopSlug = r.slug; cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
@@ -1148,3 +1151,51 @@ async function cardShare(id) {
   M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 2) * px, oy + (j + 2) * px, px, px); }));
   const b = await toBlob(cv); if (b) shareFiles([new File([b], 'kart.png', { type: 'image/png' })], cfg.shop + ' sadiqlik kartı');
 }
+
+/* ---------- Kuponlar və mini mağaza sifarişləri ---------- */
+async function cpHash(text, slug) {
+  const out = [];
+  for (const ln of String(text || '').split('\n')) {
+    const m = ln.trim().match(/^(\S+)\s+(\d+(?:[.,]\d+)?)\s*(%|₼|azn)?(?:\s+(\d+(?:[.,]\d+)?))?$/i); if (!m) continue;
+    const v = parseFloat(m[2].replace(',', '.')), mn = m[4] ? parseFloat(m[4].replace(',', '.')) : 0, a = m[3] && m[3] !== '%'; if (!(v > 0)) continue;
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(slug + ':' + m[1].toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join('');
+    out.push({ h, t: a ? 'a' : 'p', v: a ? v : Math.min(v, 100), m: mn });
+  }
+  return out.slice(0, 10);
+}
+let ORD = [];
+async function ordFetch() {
+  if (!cfg.shopSlug || !cfg.shopToken || !navigator.onLine || !localStorage.getItem('mk_lic')) return;
+  try {
+    const r = await shopCall({ act: 'orders', slug: cfg.shopSlug, token: cfg.shopToken }), before = ORD.filter(o => o.status === 'new').length;
+    ORD = r.orders || []; const n = ORD.filter(o => o.status === 'new').length, last = +localStorage.getItem('mk_ordn') || 0;
+    if (n > last) notify('Yeni sifariş', (n - last) + ' yeni mini mağaza sifarişi', 'ord');
+    localStorage.setItem('mk_ordn', n); if (n !== before && view === 'sell') rCart();
+  } catch (e) { }
+}
+function ordBadge() {
+  const n = ORD.filter(o => o.status === 'new').length; if (!n) return;
+  $('#cartl').insertAdjacentHTML('afterbegin', `<div class="card item" onclick="ordModal()" style="border:1.5px solid var(--p);cursor:pointer"><div class="grow"><b>🛍 ${n} yeni mini mağaza sifarişi</b><small>Baxmaq üçün toxunun</small></div></div>`);
+}
+async function ordModal() {
+  await ordFetch(); const L = { new: 'Yeni', seen: 'Baxılıb', done: 'Satışa çevrilib', cancel: 'Ləğv edilib' };
+  modal(`<h2>Mini mağaza sifarişləri</h2>${ORD.length ? ORD.map(o => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o.cname)}</b><small>${new Date(o.created_at).toLocaleString('az')}</small></div><small>${o.phone ? '📞 ' + esc(o.phone) : ''}${o.addr ? ' · 📍 ' + esc(o.addr) : ''}</small><div style="margin:6px 0">${(o.items || []).map(i => esc(i.n) + ' ×' + i.q).join(', ')}</div>${o.note ? `<small>💬 ${esc(o.note)}</small>` : ''}<div><b>${money(o.total)}</b>${o.coupon ? ` <small>· kupon: ${esc(o.coupon)}</small>` : ''} <small>· ${L[o.status] || o.status}</small></div>${o.status === 'done' || o.status === 'cancel' ? '' : `<div class="row2" style="margin-top:8px"><button class="btn" onclick="ordConv('${o.id}')">🛒 Səbətə at</button><button class="btn gh" onclick="ordSt('${o.id}','cancel')">Ləğv</button></div>`}</div>`).join('') : '<p class="muted">Hələ sifariş yoxdur</p>'}<button class="btn gh" onclick="closeModal()">Bağla</button>`);
+  const nw = ORD.filter(o => o.status === 'new'); nw.forEach(o => { o.status = 'seen'; shopCall({ act: 'ordset', slug: cfg.shopSlug, token: cfg.shopToken, id: o.id, st: 'seen' }).catch(() => { }); });
+  if (nw.length) { localStorage.setItem('mk_ordn', 0); if (view === 'sell') rCart(); }
+}
+function ordSt(id, st, quiet) {
+  const o = ORD.find(x => x.id === id); if (o) o.status = st;
+  shopCall({ act: 'ordset', slug: cfg.shopSlug, token: cfg.shopToken, id, st }).catch(() => { });
+  if (!quiet) ordModal();
+}
+function ordConv(id) {
+  const o = ORD.find(x => x.id === id); if (!o) return; const miss = [];
+  (o.items || []).forEach(i => {
+    const p = products.find(x => x.name.trim().toLowerCase() === String(i.n).trim().toLowerCase()); if (!p) return miss.push(i.n);
+    addToCart(p); const c = cart.find(x => x.id === p.id); if (c) c.qty = Math.min(i.q, p.stock); if (p.stock < i.q) miss.push(i.n + ' (stok: ' + p.stock + ')');
+  });
+  ordSt(id, 'done', true); closeModal(); go('sell'); rCart();
+  toast(miss.length ? 'Tapılmadı və ya stok azdır: ' + miss.join(', ') : 'Sifariş səbətə əlavə olundu', miss.length ? 'err' : 'ok');
+}
+setTimeout(ordFetch, 7000); setInterval(ordFetch, 45000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ordFetch(); });
