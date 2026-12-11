@@ -1,5 +1,3 @@
-/* xəta paneli: nəsə sınsa ekranda səbəbi görünür */
-addEventListener('error', e => { try { let b = document.getElementById('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:80px;z-index:200;background:#b91c1c;color:#fff;padding:10px 12px;border-radius:12px;font-size:12px'; b.onclick = () => b.remove(); document.body.appendChild(b); } b.textContent = '⚠ ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'; } catch (x) { } });
 'use strict';
 /* Mağaza Kassası — məlumatlar yalnız bu cihazın brauzerində (localStorage) saxlanılır. */
 const $ = s => document.querySelector(s);
@@ -7,12 +5,8 @@ const K = { p: 'mk_products', s: 'mk_sales', c: 'mk_cfg', b: 'mk_lastbackup', u:
 const LOW = 5;
 const ld = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 let products = ld(K.p, []), sales = ld(K.s, []), cfg = ld(K.c, { shop: 'Mağaza Kassası' });
-if (!Array.isArray(products)) products = []; if (!Array.isArray(sales)) sales = []; sales.forEach(x => { if (!Array.isArray(x.items)) x.items = []; });
 let cart = [], view = 'sell', period = 'day', persisted = false, dp = null;
 let customers = ld(K.u, []), ledger = ld(K.l, []), unlocked = false, payMode = 'cash', selCust = '', lastAdded = '', formImg = '', hold = false, pend = null, pendCode = '';
-const toArr = v => Array.isArray(v) ? v : (v && typeof v === 'object') ? Object.values(v) : [];
-products = toArr(products).filter(x => x && typeof x === 'object'); sales = toArr(sales).filter(x => x && typeof x === 'object'); customers = toArr(customers).filter(x => x && typeof x === 'object'); ledger = toArr(ledger).filter(x => x && typeof x === 'object');
-if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) cfg = { shop: 'Mağaza Kassası' };
 fixCfg();
 
 /* Ayrıca modullar: hazırda QOŞULMAYIB. Gələcəkdə fiskal çek / bank terminalı buraya bağlanacaq. */
@@ -60,7 +54,7 @@ function addToCart(p) {
   const i = cart.find(x => x.id === p.id), q = i ? i.qty : 0;
   if (q + 1 > p.stock) { toast(`Stok kifayət deyil: ${p.name} (${p.stock} ədəd)`, 'err'); return false; }
   i ? i.qty++ : cart.push({ id: p.id, qty: 1 });
-  lastAdded = p.id; rCart(); try { fx('add'); } catch (e) { } return true;
+  lastAdded = p.id; rCart(); return true;
 }
 function chg(id, d) {
   const i = cart.find(x => x.id === id), p = products.find(x => x.id === id);
@@ -76,7 +70,7 @@ function rCart() {
     ? rows.map(({ i, p }) => `<div class="card item${p.id === lastAdded ? ' pop' : ''}"><div class="grow"><b>${esc(p.name)}</b><small>${money(p.sell)} × ${i.qty} = ${money(p.sell * i.qty)}${promoTag(p, i.qty)}</small></div><div class="qty"><button onclick="chg('${p.id}',-1)" aria-label="Azalt">−</button><span>${i.qty}</span><button onclick="chg('${p.id}',1)" aria-label="Artır">+</button></div></div>`).join('') +
       '<button class="btn gh" style="margin-top:12px" onclick="clearCart()">Səbəti təmizlə</button>'
     : '<div class="empty">Səbət boşdur<br><small>Barkodu skan edin və ya məhsul axtarın</small></div>';
-  try { $('#tot').textContent = money(total()); } catch (e) { $('#tot').textContent = money(rows.reduce((a, r) => a + r.p.sell * r.i.qty, 0)); } $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + (cfg.seller || 'Kassir'); { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } try { rQs(); } catch (e) { } try { custBadge(); } catch (e) { } try { ordBadge(); } catch (e) { }
+  $('#tot').textContent = money(total()); $('#pay').disabled = !rows.length; $('#sel').textContent = '👤 ' + cfg.seller; { const t = $('#tot'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } rQs();
 }
 function pick(id) { const p = products.find(x => x.id === id); if (p && addToCart(p)) { $('#q').value = ''; $('#sug').innerHTML = ''; } }
 $('#q').oninput = e => {
@@ -94,12 +88,9 @@ function payModal(mode) {
   if (!cart.length) return;
   if (!mode) loy = { cid: '', use: 0, ph: '', nf: false };
   payMode = mode || 'cash'; if (payMode === 'deliv') dPayMode = 'paid';
-  const P = price(), t = P.total, cr = payMode === 'credit', dv = payMode === 'deliv', cs = payMode === 'cash', mx = payMode === 'mix';
+  const P = price(), t = P.total, cr = payMode === 'credit', dv = payMode === 'deliv', cs = payMode === 'cash';
   const ly = ptsOn() ? `<div class="lyb"><div class="bar"><input id="lp" type="tel" inputmode="tel" placeholder="⭐ Müştəri nömrəsi (sadiqlik)" value="${esc(loy.ph || '')}"><button class="ic" onclick="loyFind()" aria-label="Tap">🔍</button></div>${loyInfo(P)}</div>` : '';
-  const body = mx
-    ? `<label>Nağd (₼)<input id="mc" type="number" inputmode="decimal" step="0.01" min="0" oninput="mxc()"></label>
-    <label>Kart (₼)<input id="mk" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label>`
-    : dv
+  const body = dv
     ? `<label>Ad Soyad<input id="d-n" maxlength="60" oninput="calc()"></label>
     <label>Telefon<input id="d-p" type="tel" inputmode="tel" maxlength="20" oninput="calc()"></label>
     <label>Ünvan<textarea id="d-a" rows="2" maxlength="200" placeholder="Şəhər, rayon, küçə, bina, mənzil" oninput="calc()"></textarea></label>
@@ -111,12 +102,11 @@ function payModal(mode) {
     <label>İndi ödənilən (₼, ixtiyari)<input id="rcv" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label>`
       : `<label>Alınan məbləğ (₼)<input id="rcv" type="number" inputmode="decimal" step="0.01" min="0" oninput="calc()"></label><div class="chips" id="chips"></div>`;
   modal(`<h2>${dv ? 'Çatdırılma sifarişi' : 'Ödəniş'}</h2><div class="big" id="bigt">${money(t)}</div><div class="muted" id="sumr" style="text-align:center;margin:-8px 0 10px"></div>
-  ${ly}<div class="seg"><button class="${cs ? 'on' : ''}" onclick="payModal('cash')">💵 Nağd</button><button class="${cr ? 'on' : ''}" onclick="payModal('credit')">📒 Nisyə</button><button class="${dv ? 'on' : ''}" onclick="payModal('deliv')">🚚 Çatdırılma</button><button class="${mx ? 'on' : ''}" onclick="payModal('mix')">💳 Qarışıq</button></div>
+  ${ly}<div class="seg"><button class="${cs ? 'on' : ''}" onclick="payModal('cash')">💵 Nağd</button><button class="${cr ? 'on' : ''}" onclick="payModal('credit')">📒 Nisyə</button><button class="${dv ? 'on' : ''}" onclick="payModal('deliv')">🚚 Çatdırılma</button></div>
   ${body}<div class="change" id="chv"></div>
   <div class="row2"><button class="btn gh" onclick="closeModal()">Ləğv et</button><button class="btn" id="ok" onclick="finish()" disabled>Təsdiqlə</button></div>`);
   calc();
 }
-function mxc() { const t = price().total, c = r2(parseFloat($('#mc').value) || 0); $('#mk').value = c < t ? r2(t - c) : ''; calc(); }
 function dPay(m) { dPayMode = m; $('#d-pd').classList.toggle('on', m === 'paid'); $('#d-pc').classList.toggle('on', m === 'cod'); calc(); }
 function setRcv(a) { $('#rcv').value = a; calc(); }
 function calc() {
@@ -126,11 +116,6 @@ function calc() {
   if (payMode === 'deliv') {
     $('#chv').textContent = (dPayMode === 'cod' ? 'Kuryer alacaq: ' : 'Ödənilib: ') + money(t);
     $('#ok').disabled = !($('#d-n').value.trim() && $('#d-p').value.trim() && $('#d-a').value.trim()); return;
-  }
-  if (payMode === 'mix') {
-    const mc = r2(parseFloat($('#mc').value) || 0), mk = r2(parseFloat($('#mk').value) || 0), sm = r2(mc + mk);
-    $('#chv').textContent = mk > t ? 'Kart məbləği cəmdən çox ola bilməz' : sm >= t ? 'Qaytarılacaq: ' + money(sm - t) : 'Çatmayan: ' + money(t - sm);
-    $('#ok').disabled = !(sm >= t && mk <= t && mc >= 0 && mk >= 0); return;
   }
   const v = r2(parseFloat($('#rcv').value)), c = $('#cust');
   if (payMode === 'credit') {
@@ -144,26 +129,25 @@ function calc() {
 }
 function finish() {
   const P = price(), t = P.total, dv = payMode === 'deliv', cr = payMode === 'credit';
-  const mx = payMode === 'mix', mc = mx ? r2(parseFloat($('#mc').value) || 0) : 0, mk = mx ? r2(parseFloat($('#mk').value) || 0) : 0, v = dv ? 0 : mx ? r2(mc + mk) : r2(parseFloat($('#rcv').value)), c = cr && customers.find(x => x.id === $('#cust').value);
+  const v = dv ? 0 : r2(parseFloat($('#rcv').value)), c = cr && customers.find(x => x.id === $('#cust').value);
   let d = null;
   if (dv) { d = { name: $('#d-n').value.trim(), phone: $('#d-p').value.trim(), addr: $('#d-a').value.trim(), zip: $('#d-z').value.trim(), pay: dPayMode, st: 'new' }; if (!d.name || !d.phone || !d.addr) return; }
-  else if (v < 0 || (mx && (mk > t || mc < 0 || mk < 0)) || (cr ? !(c && v < t) : v < t)) return;
+  else if (v < 0 || (cr ? !(c && v < t) : v < t)) return;
   if (!cart.length) return;
   for (const i of cart) { const p = products.find(x => x.id === i.id); if (!p || p.stock < i.qty) return toast('Stok kifayət deyil: ' + (p ? p.name : ''), 'err'); }
   const items = P.L.map(l => ({ id: l.p.id, name: l.p.name, barcode: l.p.barcode, qty: l.qty, buy: l.p.buy, sell: l.p.sell, d: l.d }));
   if (P.loy > 0) { let rest = P.loy; items.forEach((it, k) => { const sh = k === items.length - 1 ? rest : Math.min(rest, r2(P.loy * (it.sell * it.qty - it.d) / P.sub)); it.d = r2(it.d + sh); rest = r2(rest - sh); }); }
-  const s = { id: uid(), ts: Date.now(), total: t, paid: v, change: (cr || dv) ? 0 : r2(v - t), method: dv ? 'delivery' : cr ? 'credit' : mx ? 'mix' : 'cash', seller: cfg.seller, items };
+  const s = { id: uid(), ts: Date.now(), total: t, paid: v, change: (cr || dv) ? 0 : r2(v - t), method: dv ? 'delivery' : cr ? 'credit' : 'cash', seller: cfg.seller, items };
   if (cr) { s.cid = c.id; s.cname = c.name; s.debt = r2(t - v); }
   if (dv) s.dlv = d;
-  if (mx) { s.mc = mc; s.mk = mk; }
   const pts0 = P.c ? P.c.pts || 0 : 0;
   if (P.c) { s.lc = P.c.id; s.pu = P.use; s.pe = Math.floor(t * PE()); P.c.pts = pts0 - P.use + s.pe; }
-  const bak = JSON.stringify(products), stk0 = {}; cart.forEach(i => { stk0[i.id] = (products.find(x => x.id === i.id) || {}).stock; });
+  const bak = JSON.stringify(products);
   cart.forEach(i => { products.find(x => x.id === i.id).stock -= i.qty; });
   sales.push(s);
   if (cr) ledger.push({ id: uid(), cid: c.id, ts: s.ts, amt: s.debt, type: 'debt', sid: s.id });
   if (!save()) { products = JSON.parse(bak); sales.pop(); if (cr) ledger.pop(); if (P.c) P.c.pts = pts0; return; }
-  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true); try { fx('ok'); lowCheck(stk0); } catch (e) { }
+  cart = []; selCust = ''; loy = { cid: '', use: 0, ph: '', nf: false }; rCart(); receipt(s, true);
 }
 function receipt(s, fresh) {
   const rt = s.ret, cr = s.method === 'credit', dv = s.method === 'delivery';
@@ -183,7 +167,7 @@ async function openScan(m) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return toast('Kamera üçün HTTPS bağlantısı lazımdır', 'err');
   if (!('BarcodeDetector' in window)) return toast('Bu brauzer skaneri dəstəkləmir. Android Chrome istifadə edin və ya barkodu əl ilə yazın.', 'err');
   try {
-    const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'];
+    const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
     const sup = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : want;
     det = new BarcodeDetector({ formats: want.filter(f => sup.includes(f)) });
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
@@ -210,12 +194,6 @@ function beep(bad) {
   } catch (e) { }
 }
 function onCode(c) {
-  if (mode === 'sell' && String(c).startsWith('KN1|')) {
-    const cu = customers.find(x => x.id === String(c).slice(4));
-    if (!cu) { beep(true); $('#smsg').textContent = 'Müştəri kartı tapılmadı'; return; }
-    loy = { cid: cu.id, use: 0, ph: cu.phone || '', nf: false }; beep(); closeScan(); rCart();
-    return toast(cu.name + ' · ' + (cu.pts || 0) + ' xal' + (bal(cu.id) > 0 ? ' · borc ' + money(bal(cu.id)) : ''), 'ok');
-  }
   if (mode === 'sell') {
     const p = byCode(c);
     if (cfg.confirmScan !== false) return scanAsk(c, p);
@@ -235,38 +213,44 @@ function rProd() {
 }
 function editProduct(id, bc) {
   const p = products.find(x => x.id === id) || { name: '', barcode: bc || '', buy: '', sell: '', stock: '' };
-  formImg = p.img || ''; formBig = p.big || ''; formImgs = (p.imgs || []).slice(0, 2);
+  formImg = p.img || ''; galReady = false; formGal = [];
   modal(`<h2>${id ? 'Məhsulu redaktə et' : 'Yeni məhsul'}</h2>
-  <div class="bar" style="align-items:center;margin-bottom:10px"><div class="th big" id="f-th" onclick="$('#f-img').click()">${thumb(p)}</div><div class="grow"><button type="button" class="btn gh" style="padding:10px" onclick="$('#f-img').click()">📷 Şəkil seç / çək</button></div><input type="file" id="f-img" accept="image/*" hidden onchange="pickImg(event)"></div>
-  <small>Əlavə şəkillər (mini mağaza üçün)</small><div class="bar" style="margin:6px 0 10px">${[0, 1].map(k => `<div class="th big" id="f-x${k}" onclick="$('#f-ix${k}').click()">${formImgs[k] ? `<img src="${formImgs[k]}" alt="">` : '+'}</div><input type="file" id="f-ix${k}" accept="image/*" hidden onchange="pickX(event,${k})">`).join('')}</div>
+  <div class="gal" id="f-gal"></div><input type="file" id="f-img" accept="image/*" multiple hidden onchange="pickImg(event)">
   <label>Ad<input id="f-n" value="${esc(p.name)}"></label>
+  <label>Açıqlama (mini mağazada görünür)<textarea id="f-d" rows="3" maxlength="600" placeholder="Material, ölçü, rəng, istifadə qaydası…">${esc(p.desc || '')}</textarea></label>
   <label>Barkod<div class="bar" style="margin-top:4px"><input id="f-bc" inputmode="numeric" value="${esc(p.barcode)}" style="margin:0"><button type="button" class="ic" onclick="openScan('form')" aria-label="Skan et">📷</button><button type="button" class="ic" onclick="genBc()" aria-label="Barkod yarat">🔢</button></div></label>
   <div class="row2"><label>Alış qiyməti (₼)<input id="f-b" type="number" inputmode="decimal" step="0.01" min="0" value="${p.buy}"></label>
   <label>Satış qiyməti (₼)<input id="f-s" type="number" inputmode="decimal" step="0.01" min="0" value="${p.sell}"></label></div>
   <label>Stok sayı<input id="f-st" type="number" inputmode="numeric" step="1" min="0" value="${p.stock}"></label>
-  <div class="row2"><label>Kateqoriya<input id="f-c" value="${esc(p.cat || '')}"></label><label>Köhnə qiymət (₼)<input id="f-o" type="number" inputmode="decimal" step="0.01" min="0" value="${p.old || ''}"></label></div>
-  <label>Təsvir (mini mağazada müştəri görəcək)<textarea id="f-d" rows="3" maxlength="400" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--ln);border-radius:12px;background:var(--c);color:var(--t);margin-top:4px">${esc(p.desc || '')}</textarea></label>
   <label class="chk"><input type="checkbox" id="f-q" ${p.quick ? 'checked' : ''}> ⚡ Sürətli satışda həmişə göstər</label>
   <div class="row2">${id ? `<button class="btn er" onclick="delProduct('${id}')">Sil</button>` : '<button class="btn gh" onclick="closeModal()">Ləğv et</button>'}<button class="btn" onclick="saveProduct('${id || ''}')">Yadda saxla</button></div>
   ${id ? `<br><button class="btn gh" onclick="labelModal('${id}')">🏷 Etiket çap et</button>` : ''}
   <div class="row2" style="margin-top:8px"><button type="button" class="btn gh" onclick="aiWrite('caption')">✨ Instagram yazısı</button><button type="button" class="btn gh" onclick="aiWrite('desc')">✨ Təsvir</button></div>
-  <div id="ai-wb" style="display:none"><div id="ai-w" class="aia"></div><div class="row2"><button type="button" class="btn gh" onclick="aiCopy()">📋 Kopyala</button><button type="button" class="btn gh" onclick="aiShare()">📤 Paylaş</button></div></div>`);
+  <div id="ai-wb" style="display:none"><div id="ai-w" class="aia"></div><div class="row3"><button type="button" class="btn gh" onclick="aiCopy()">📋 Kopyala</button><button type="button" class="btn gh" onclick="aiShare()">📤 Paylaş</button><button type="button" class="btn gh" onclick="aiToDesc()">➕ Açıqlama</button></div></div>`);
+  galInit(p);
 }
-function saveProduct(id) {
+async function saveProduct(id) {
+  if (!galReady) return toast('Şəkillər yüklənir, bir az gözləyin', 'err');
   const n = $('#f-n').value.trim(), bc = $('#f-bc').value.trim(), b = parseFloat($('#f-b').value), s = parseFloat($('#f-s').value), st = parseInt($('#f-st').value, 10);
   if (!n) return toast('Məhsul adını yazın', 'err');
   if (isNaN(b) || b < 0) return toast('Alış qiymətini düzgün yazın', 'err');
   if (isNaN(s) || s < 0) return toast('Satış qiymətini düzgün yazın', 'err');
   if (isNaN(st) || st < 0) return toast('Stok sayını düzgün yazın', 'err');
   if (bc && products.some(p => p.barcode === bc && p.id !== id)) return toast('Bu barkod artıq başqa məhsulda var', 'err');
-  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: formImg, big: formBig, imgs: formImgs.filter(Boolean), desc: $('#f-d').value.trim(), cat: $('#f-c').value.trim(), old: r2(parseFloat($('#f-o').value) || 0), quick: $('#f-q').checked };
-  if (id) Object.assign(products.find(p => p.id === id), o); else products.push({ id: uid(), ...o });
+  const old = products.find(p => p.id === id), pid = id || uid(), th = formGal.length ? await thumbOf(formGal[0]) : '';
+  try {
+    for (let i = 0; i < formGal.length; i++) await idb.set(pid + '#' + i, formGal[i]);
+    for (let i = formGal.length; i < (old ? old.np || 0 : 0); i++) await idb.del(pid + '#' + i);
+  } catch (e) { return toast('Şəkillər saxlanılmadı (yaddaş xətası)', 'err'); }
+  const o = { name: n, barcode: bc, buy: r2(b), sell: r2(s), stock: st, img: th || '', np: formGal.length, desc: $('#f-d').value.trim().slice(0, 600), quick: $('#f-q').checked };
+  if (old) Object.assign(old, o); else products.push({ id: pid, ...o });
   if (!save()) return;
   closeModal(); rProd(); toast('Yadda saxlanıldı', 'ok');
 }
 function delProduct(id) {
   const p = products.find(x => x.id === id);
   if (!confirm(`"${p.name}" silinsin? Köhnə satış qeydləri qalacaq.`)) return;
+  for (let i = 0; i < (p.np || 0); i++) idb.del(id + '#' + i).catch(() => { });
   products = products.filter(x => x.id !== id); cart = cart.filter(x => x.id !== id);
   save(); closeModal(); rProd(); toast('Məhsul silindi', 'ok');
 }
@@ -280,24 +264,6 @@ function range(p) {
   return d.getTime();
 }
 function setP(k) { period = k; rRep(); }
-
-/* ---------- Qrafiklər ---------- */
-function barSvg(lab, val, step) {
-  const mx = Math.max(...val, 1), w = 300, h = 100, bw = w / lab.length;
-  return `<svg viewBox="0 -12 ${w} ${h + 40}" style="width:100%;display:block">${val.map((v, i) => { const bh = v > 0 ? Math.max(v / mx * h, 2) : 0, x = i * bw + bw * .14;
-    return `<rect x="${x}" y="${h - bh}" width="${bw * .72}" height="${bh}" rx="3" style="fill:var(--p)"/>${v > 0 && lab.length <= 8 ? `<text x="${x + bw * .36}" y="${h - bh - 3}" font-size="9" text-anchor="middle" fill="currentColor">${Math.round(v)}</text>` : ''}${i % (step || 1) === 0 ? `<text x="${x + bw * .36}" y="${h + 13}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${lab[i]}</text>` : ''}`; }).join('')}</svg>`;
-}
-function charts(l) {
-  const p2 = n => String(n).padStart(2, '0'), d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  const days = [...Array(7)].map((_, k) => { const d = new Date(d0); d.setDate(d.getDate() - (6 - k)); return d; });
-  const dv = days.map(d => r2(sales.filter(x => x.ts >= d.getTime() && x.ts < d.getTime() + 864e5).reduce((a, x) => a + x.total, 0)));
-  const hv = [...Array(24)].map(() => 0); l.filter(x => !x.ret).forEach(x => { hv[new Date(x.ts).getHours()]++; });
-  const m = {}; l.filter(x => !x.ret).forEach(x => (x.items || []).forEach(i => { m[i.name] = (m[i.name] || 0) + i.qty; }));
-  const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5), tm = top.length ? top[0][1] : 1;
-  return `<div class="card"><h3 style="margin-top:0">Son 7 gün satış (₼)</h3>${barSvg(days.map(d => p2(d.getDate()) + '.' + p2(d.getMonth() + 1)), dv)}</div>
-  <div class="card"><h3 style="margin-top:0">Ən çox satılan məhsullar</h3>${top.length ? top.map(([n, q]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(n)}</span><b>${q}</b></div><div style="height:8px;border-radius:6px;background:var(--ln,#8882)"><div style="height:8px;border-radius:6px;width:${Math.round(q / tm * 100)}%;background:var(--p)"></div></div></div>`).join('') : '<small>Hələ satış yoxdur</small>'}</div>
-  <div class="card"><h3 style="margin-top:0">Satış saatları</h3>${barSvg(hv.map((_, h) => h), hv, 3)}</div>`;
-}
 function rRep() {
   const l = sales.filter(s => s.ts >= range(period)).sort((a, b) => b.ts - a.ts);
   const sum = (a, f) => r2(a.reduce((x, y) => x + f(y), 0));
@@ -306,12 +272,11 @@ function rRep() {
   <div class="grid"><div class="stat hi"><small>Dövriyyə</small><b>${money(rev)}</b></div>
   <div class="stat"><small>Təxmini qazanc</small><b>${money(pr)}</b></div><div class="stat"><small>Satış sayı</small><b>${l.filter(s => !s.ret).length}</b></div>
   <div class="stat"><small>Satılan ədəd</small><b>${n}</b></div><div class="stat"><small>Ümumi dövriyyə</small><b>${money(sum(sales, s => s.total))}</b></div></div>
-  ${charts(l)}
   <button class="btn" style="margin-top:12px" onclick="aiModal()">🤖 AI məsləhətçi</button>
   <button class="btn" style="margin-top:8px" onclick="dayEnd()">🌙 Günsonu (kassanı bağla)</button>
   <button class="btn gh" style="margin-top:8px" onclick="exportSales()">📥 Satışları CSV-yə yüklə</button>
   ${bySeller(l)}<h3>Satış tarixçəsi</h3>
-  ${l.slice(0, 100).map(s => `<div class="card item" onclick="showSale('${s.id}')"><div class="grow"><b>${dt(s.ts)}</b><small>${s.items.reduce((a, i) => a + i.qty, 0)} ədəd • ${esc(s.seller || '')}${s.method === 'credit' ? ' • nisyə' : ''}${s.ret ? ' • qaytarma' : ''}${s.method === 'delivery' ? ' • çatdırılma' : ''}${s.method === 'mix' ? '  ·  💳 qarışıq' : ''}</small></div><b>${money(s.total)}</b></div>`).join('') || '<div class="empty">Bu dövrdə satış yoxdur</div>'}
+  ${l.slice(0, 100).map(s => `<div class="card item" onclick="showSale('${s.id}')"><div class="grow"><b>${dt(s.ts)}</b><small>${s.items.reduce((a, i) => a + i.qty, 0)} ədəd • ${esc(s.seller || '')}${s.method === 'credit' ? ' • nisyə' : ''}${s.ret ? ' • qaytarma' : ''}${s.method === 'delivery' ? ' • çatdırılma' : ''}</small></div><b>${money(s.total)}</b></div>`).join('') || '<div class="empty">Bu dövrdə satış yoxdur</div>'}
   ${l.length > 100 ? '<small>Son 100 satış göstərilir. Hamısı CSV-dədir.</small>' : ''}`;
 }
 function showSale(id) { receipt(sales.find(s => s.id === id), false); }
@@ -331,7 +296,7 @@ function exportSales() {
   const rows = [['Tarix', 'Satış №', 'Məhsul', 'Barkod', 'Say', 'Alış qiyməti', 'Satış qiyməti', 'Cəm', 'Təxmini qazanc', 'Satıcı', 'Ödəniş']];
   sales.filter(s => s.ts >= range(period)).sort((a, b) => a.ts - b.ts).forEach(s => {
     const no = sales.indexOf(s) + 1;
-    s.items.forEach(i => rows.push([dt(s.ts), no, i.name, i.barcode, i.qty, i.buy, i.sell, r2(i.sell * i.qty - (i.d || 0)), r2((i.sell - i.buy) * i.qty - (i.d || 0)), s.seller || '', s.ret ? 'Qaytarma' : s.method === 'delivery' ? 'Çatdırılma' : s.method === 'credit' ? 'Nisyə' : s.method === 'mix' ? 'Qarışıq' : 'Nağd']));
+    s.items.forEach(i => rows.push([dt(s.ts), no, i.name, i.barcode, i.qty, i.buy, i.sell, r2(i.sell * i.qty - (i.d || 0)), r2((i.sell - i.buy) * i.qty - (i.d || 0)), s.seller || '', s.ret ? 'Qaytarma' : s.method === 'delivery' ? 'Çatdırılma' : s.method === 'credit' ? 'Nisyə' : 'Nağd']));
   });
   if (rows.length < 2) return toast('Bu dövrdə satış yoxdur', 'err');
   dl(`satislar-${period}-${today()}.csv`, csv(rows), 'text/csv;charset=utf-8'); toast('CSV yükləndi', 'ok');
@@ -340,8 +305,9 @@ function exportProducts() {
   dl(`mehsullar-${today()}.csv`, csv([['Ad', 'Barkod', 'Alış qiyməti', 'Satış qiyməti', 'Stok'], ...products.map(p => [p.name, p.barcode, p.buy, p.sell, p.stock])]), 'text/csv;charset=utf-8');
   toast('CSV yükləndi', 'ok');
 }
-function backup() {
-  dl(`kassa-nusxe-${today()}.json`, JSON.stringify({ app: 'magaza-kassasi', v: 2, date: new Date().toISOString(), cfg: { ...cfg, pin: undefined }, products, sales, customers, ledger }), 'application/json');
+async function backup() {
+  const photos = await idb.all().catch(() => ({}));
+  dl(`kassa-nusxe-${today()}.json`, JSON.stringify({ app: 'magaza-kassasi', v: 2, date: new Date().toISOString(), cfg: { ...cfg, pin: undefined }, products, sales, customers, ledger, photos }), 'application/json');
   localStorage.setItem(K.b, Date.now()); toast('Ehtiyat nüsxə yükləndi', 'ok'); rSet();
 }
 function restore(e) {
@@ -354,6 +320,7 @@ function restore(e) {
         !d.products.every(p => p && p.id && typeof p.name === 'string') || !d.sales.every(s => s && Array.isArray(s.items))) throw 0;
       if (!confirm(`Bərpa: ${d.products.length} məhsul, ${d.sales.length} satış. Mövcud məlumatlar əvəz olunacaq. Davam edilsin?`)) return;
       products = d.products; sales = d.sales; customers = d.customers || []; ledger = d.ledger || []; cfg = { ...(d.cfg || cfg), pin: cfg.pin }; fixCfg(); cart = [];
+      if (d.photos) Object.entries(d.photos).forEach(([k, v]) => idb.set(k, v).catch(() => { }));
       save(); applyCfg(); go('set'); toast('Məlumatlar bərpa olundu', 'ok');
     } catch (x) { toast('Fayl düzgün deyil', 'err'); }
   };
@@ -362,31 +329,26 @@ function restore(e) {
 function wipe() {
   if (!confirm('Bütün məhsullar və satışlar silinəcək. Əvvəlcə ehtiyat nüsxə çıxarmısınız?')) return;
   if (!confirm('Əminsiniz? Bu əməliyyat geri qaytarılmır.')) return;
-  products = []; sales = []; customers = []; ledger = []; cart = []; save(); go('set'); toast('Məlumatlar silindi', 'ok');
+  products = []; sales = []; customers = []; ledger = []; cart = []; idb.clear().catch(() => { }); save(); go('set'); toast('Məlumatlar silindi', 'ok');
 }
 
 /* ---------- Parametrlər ---------- */
-function saveShop() { cfg.phone = $('#shop-p').value.trim(); cfg.shop = $('#shop').value.trim() || 'Mağaza Kassası'; save(); applyCfg(); toast('Yadda saxlanıldı', 'ok'); }
+function saveShop() { cfg.phone = $('#shop-p').value.trim(); cfg.about = $('#shop-a').value.trim(); cfg.hours = $('#shop-h').value.trim(); cfg.addr = $('#shop-ad').value.trim(); cfg.ig = $('#shop-ig').value.trim(); cfg.shop = $('#shop').value.trim() || 'Mağaza Kassası'; save(); applyCfg(); toast('Yadda saxlanıldı', 'ok'); }
 function install() { if (dp) { dp.prompt(); dp = null; rSet(); } }
 function rSet() {
   const bk = +localStorage.getItem(K.b);
-  $('#v-set').innerHTML = `<div class="card"><h2>Mağaza</h2><label>Mağaza adı<input id="shop" value="${esc(cfg.shop)}"></label><label>Telefon (çekdə və kataloqda)<input id="shop-p" type="tel" value="${esc(cfg.phone || '')}"></label><button class="btn" onclick="saveShop()">Yadda saxla</button></div>
+  $('#v-set').innerHTML = `<div class="card"><h2>Mağaza</h2><label>Mağaza adı<input id="shop" value="${esc(cfg.shop)}"></label><label>Telefon (çekdə, kataloqda, mini mağazada)<input id="shop-p" type="tel" value="${esc(cfg.phone || '')}"></label><label>Haqqımızda (mini mağaza)<textarea id="shop-a" rows="2" maxlength="400">${esc(cfg.about || '')}</textarea></label><label>İş saatları<input id="shop-h" maxlength="80" value="${esc(cfg.hours || '')}" placeholder="Hər gün 10:00–20:00"></label><label>Ünvan<input id="shop-ad" maxlength="160" value="${esc(cfg.addr || '')}"></label><label>Instagram<input id="shop-ig" maxlength="80" value="${esc(cfg.ig || '')}" placeholder="istifadəçi adı"></label><button class="btn" onclick="saveShop()">Yadda saxla</button></div>
   <div class="card"><h2>Məlumatlar</h2><small>${products.length} məhsul, ${sales.length} satış<br>Son ehtiyat nüsxə: ${bk ? dt(bk) : '<b style="color:var(--er)">hələ çıxarılmayıb</b>'}<br>Daimi yaddaş: ${persisted ? 'aktiv' : 'brauzerin ixtiyarındadır'}</small><br><br>
   <button class="btn" onclick="backup()">💾 Ehtiyat nüsxə çıxar (JSON)</button><br>
   <label class="btn gh" style="text-align:center;margin:0 0 12px;font-size:15px;color:var(--p)">📂 Nüsxədən bərpa et<input type="file" accept=".json,application/json" hidden onchange="restore(event)"></label>
   <button class="btn gh" onclick="exportProducts()">📥 Məhsulları CSV-yə yüklə</button><br>
   <button class="btn er" onclick="wipe()">🗑 Bütün məlumatları sil</button></div>
-  <div class="card"><h2>Səs, titrəyiş və bildiriş</h2>
-  <label class="chk"><input type="checkbox" ${cfg.fx !== false ? 'checked' : ''} onchange="cfg.fx = this.checked; save()"> Səs və titrəyiş</label>
-  <label>Stok xəbərdarlığı həddi (ədəd)<input type="number" min="0" value="${cfg.low ?? LOW}" onchange="cfg.low = Math.max(0, parseInt(this.value) || 0); save()"></label>
-  <button class="btn gh" onclick="notifAsk()">🔔 Stok bildirişlərini aç</button>
-  <small>${'Notification' in window ? (Notification.permission === 'granted' ? 'Bildirişlər açıqdır.' : Notification.permission === 'denied' ? 'Bildiriş brauzerdə bloklanıb, telefonun ayarlarından icazə verin.' : 'Hələ icazə verilməyib.') : 'Bu cihaz bildirişi dəstəkləmir.'}</small></div>
   ${secCards()}
   ${dp ? '<div class="card"><button class="btn" onclick="install()">📲 Ana ekrana quraşdır</button></div>' : ''}
   <div class="card"><h2>Modullar</h2>
   <div class="item"><div class="grow"><b>🧾 Rəsmi fiskal çek</b><small>Hələ qoşulmayıb. Qəbzlər qeyri-fiskaldır.</small></div><span class="badge wa">Qoşulmayıb</span></div><hr style="border:0;border-top:1px solid var(--ln)">
-  <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Terminal qoşulmayıb. Qarışıq ödənişdə kart məbləği əl ilə qeyd olunur.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
-  <p class="muted" style="text-align:center">Mağaza Kassası v1.8 • AZN</p>`;
+  <div class="item"><div class="grow"><b>💳 Bank kartı</b><small>Hələ qoşulmayıb. Yalnız nağd ödəniş.</small></div><span class="badge wa">Qoşulmayıb</span></div></div>
+  <p class="muted" style="text-align:center">Mağaza Kassası v1.9 • AZN</p>`;
 }
 
 /* ---------- Satıcılar, PIN, nisyə ---------- */
@@ -466,7 +428,6 @@ function custView(id) {
   modal(`<h2>${esc(c.name)}</h2><small>${esc(c.phone || '')} • ⭐ ${c.pts || 0} xal</small><div class="big" style="color:var(${b > 0 ? '--er' : '--ok'})">${money(b)}</div>
   ${b > 0 ? `<label>Ödəniş məbləği (₼)<input id="cp" type="number" inputmode="decimal" step="0.01" min="0" value="${b}"></label><button class="btn" onclick="custPay('${id}')">💵 Ödəniş qəbul et</button><br>` : ''}
   <div class="rc">${es.slice(0, 30).map(e => `<div><span>${dt(e.ts)} ${e.type === 'debt' ? 'borc' : 'ödəniş'}</span><span>${e.type === 'debt' ? '+' : '−'}${money(e.amt)}</span></div>`).join('')}</div>
-  <button class="btn" style="margin-bottom:8px" onclick="custCard('${id}')">💳 Müştəri kartı (QR)</button>
   <div class="row2"><button class="btn gh" onclick="custList()">Geri</button>${b === 0 ? `<button class="btn er" onclick="custDel('${id}')">Sil</button>` : '<span></span>'}</div>`);
 }
 function custPay(id) {
@@ -485,11 +446,10 @@ function custDel(id) {
 let retQ = {}, dayD = {};
 const payLines = s => s.ret ? [['Qaytarılan nağd', s.cash], ...(s.debtCut ? [['Borcdan silindi', s.debtCut]] : [])]
   : s.method === 'delivery' ? [[s.dlv.pay === 'cod' ? 'Kuryer alacaq' : 'Ödənilib (online)', s.total]]
-  : s.method === 'mix' ? [['Nağd', s.mc], ['Kart', s.mk], ['Qaytarılan', s.change]]
   : s.method === 'credit' ? [['İndi ödənilən', s.paid], ['Borc: ' + (s.cname || ''), s.debt]] : [['Nağd', s.paid], ['Qaytarılan', s.change]];
 const rText = s => [`🧾 ${cfg.shop}${s.ret ? ' (QAYTARMA)' : ''}`, dt(s.ts) + (s.seller ? ' • ' + s.seller : ''), '──────────',
   ...s.items.map(i => `${i.name} ×${Math.abs(i.qty)} — ${money(i.sell * i.qty)}`), '──────────', ...(dsum(s) ? ['Endirim: ' + money(-dsum(s))] : []), `CƏMİ: ${money(s.total)}`, ...(s.pe ? ['⭐ Qazanılan xal: +' + s.pe] : []),
-  ...payLines(s).map(([k, v]) => `${k}: ${money(v)}`), ...dvText(s), '', 'Qeyri-fiskal qəbz', 'KassamNet™'].join('\n');
+  ...payLines(s).map(([k, v]) => `${k}: ${money(v)}`), ...dvText(s), '', 'Qeyri-fiskal qəbz', 'Lavanda™'].join('\n');
 async function shareR(id, wa) {
   const t = rText(sales.find(x => x.id === id));
   if (!wa && navigator.share) { try { await navigator.share({ text: t }); } catch (e) { } return; }
@@ -529,10 +489,10 @@ function dayEnd() {
   const f = range('day'), l = sales.filter(s => s.ts >= f), sl = l.filter(s => !s.ret), rt = l.filter(s => s.ret);
   const sum = (a, fn) => r2(a.reduce((x, y) => x + fn(y), 0)), last = (cfg.closings || []).slice(-1)[0];
   dayD = { ts: Date.now(), n: sl.length, rev: sum(l, s => s.total), prof: sum(l, s => sum(s.items, i => (i.sell - i.buy) * i.qty - (i.d || 0))),
-    cashIn: sum(sl, s => s.method === 'mix' ? s.mc - s.change : s.paid - s.change), cardIn: sum(sl, s => s.mk || 0), credit: sum(sl, s => s.debt || 0), debtPaid: sum(ledger.filter(e => e.ts >= f && e.type === 'pay' && !e.sid), e => e.amt),
+    cashIn: sum(sl, s => s.paid - s.change), credit: sum(sl, s => s.debt || 0), debtPaid: sum(ledger.filter(e => e.ts >= f && e.type === 'pay' && !e.sid), e => e.amt),
     refunds: sum(rt, s => s.cash), courier: sum(sales.filter(s => !s.ret && s.dlv && s.dlv.col >= f), s => s.total), open: last ? last.counted : 0 };
   const R = (k, v) => `<div><span>${k}</span><span>${v}</span></div>`, d = dayD;
-  modal(`<h2>🌙 Günsonu</h2><div class="rc">${R('Satış sayı', d.n)}${R('Dövriyyə (xalis)', money(d.rev))}${R('Təxmini qazanc', money(d.prof))}<hr>${R('Nağd satışlar', money(d.cashIn))}${R('Kart satışlar', money(d.cardIn))}${R('Borc ödənişləri', money(d.debtPaid))}${R('Kuryerdən nağd', money(d.courier))}${R('Qaytarılan nağd', '−' + money(d.refunds))}${R('Nisyə verildi', money(d.credit))}</div>
+  modal(`<h2>🌙 Günsonu</h2><div class="rc">${R('Satış sayı', d.n)}${R('Dövriyyə (xalis)', money(d.rev))}${R('Təxmini qazanc', money(d.prof))}<hr>${R('Nağd satışlar', money(d.cashIn))}${R('Borc ödənişləri', money(d.debtPaid))}${R('Kuryerdən nağd', money(d.courier))}${R('Qaytarılan nağd', '−' + money(d.refunds))}${R('Nisyə verildi', money(d.credit))}</div>
   <label>Açılış kassası (₼)<input id="de-o" type="number" inputmode="decimal" step="0.01" value="${d.open}" oninput="deCalc()"></label>
   <label>Kassada faktiki nağd (₼)<input id="de-c" type="number" inputmode="decimal" step="0.01" oninput="deCalc()"></label>
   <div class="change" id="de-x"></div>
@@ -547,7 +507,7 @@ function deCalc() {
 }
 const deText = d => ['🌙 Günsonu — ' + cfg.shop, dt(d.ts), `Satış: ${d.n} • Dövriyyə: ${money(d.rev)}`, `Təxmini qazanc: ${money(d.prof)}`,
   `Nağd satış: ${money(d.cashIn)} • Borc ödənişi: ${money(d.debtPaid)} • Kuryerdən: ${money(d.courier || 0)}`, `Qaytarma: ${money(d.refunds)} • Nisyə: ${money(d.credit)}`,
-  `Açılış: ${money(d.open)} • Gözlənilən: ${money(d.exp)}`, d.counted == null ? '' : `Sayılan: ${money(d.counted)} • Fərq: ${money(d.diff)}`, '', 'KassamNet™'].join('\n');
+  `Açılış: ${money(d.open)} • Gözlənilən: ${money(d.exp)}`, d.counted == null ? '' : `Sayılan: ${money(d.counted)} • Fərq: ${money(d.diff)}`, '', 'Lavanda™'].join('\n');
 function deShare() { deCalc(); const t = deText(dayD); if (navigator.share) navigator.share({ text: t }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
 function deSave() {
   deCalc(); if (dayD.counted == null) return toast('Kassadakı faktiki nağdı yazın', 'err');
@@ -556,22 +516,9 @@ function deSave() {
 }
 
 /* ---------- Şəkil, sürətli satış, barkod/etiket, skaner təsdiqi, yenilik ---------- */
-let formBig = '', formImgs = [];
-const rs = (im, S) => { const k = Math.min(1, S / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7); };
-function pickX(e, k) { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { formImgs[k] = rs(im, 640); URL.revokeObjectURL(u); $('#f-x' + k).innerHTML = `<img src="${formImgs[k]}" alt="">`; }; im.onerror = () => toast('Şəkil açılmadı', 'err'); im.src = u; }
 const thumb = p => p.img ? `<img src="${esc(p.img)}" alt="">` : esc((p.name || '?').trim().charAt(0).toUpperCase() || '?');
-function pickImg(e) {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const im = new Image(), u = URL.createObjectURL(f);
-  im.onload = () => {
-    const c = document.createElement('canvas'), S = 220, m = Math.min(im.width, im.height); c.width = c.height = S;
-    c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, S, S);
-    formImg = c.toDataURL('image/jpeg', 0.72); formBig = rs(im, 640); URL.revokeObjectURL(u); $('#f-th').innerHTML = `<img src="${formImg}" alt="">`;
-  };
-  im.onerror = () => toast('Şəkil açılmadı', 'err'); im.src = u;
-}
 function rQs() {
-  const m = {}; sales.forEach(s => (s.items || []).forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; }));
+  const m = {}; sales.forEach(s => s.items.forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; }));
   const top = Object.entries(m).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).map(e => e[0]);
   const pin = products.filter(p => p.quick || !p.barcode).sort((a, b) => a.name.localeCompare(b.name, 'az')).map(p => p.id);
   const l = [...new Set([...pin, ...top])].slice(0, 12).map(id => products.find(p => p.id === id)).filter(Boolean);
@@ -633,7 +580,7 @@ function showUpd() {
 function doUpd() { if (cart.length && !confirm('Səbətdəki məhsullar silinəcək. Yenilənsin?')) return; location.reload(); }
 
 /* ---------- Lisenziya (abunəlik) ---------- */
-const SELLER = { contact: 'Əlaqə: KassamNet™ — nömrənizi buraya yazın' };
+const SELLER = { contact: 'Əlaqə: Lavanda™ — nömrənizi buraya yazın' };
 const TRIAL = 14, GRACE = 3, DAY = 864e5;
 const PUB = {"kty": "EC", "crv": "P-256", "x": "yDDZQWLdIZdqHT-Nt6WVxA9K3kvKMUltihUVQLOSypw", "y": "wJ9i1P3iSZSHr_Q4KX_13vWg-WmnahpNrrQhhqVEzMM"};
 let LS = null, lockShown = false;
@@ -659,7 +606,7 @@ async function licStatus() {
 }
 function lockHtml() {
   const l = LS.lic, skew = Date.now() < (+localStorage.getItem('mk_maxt') || 0) - DAY;
-  return `<div class="lk"><div class="brand">KassamNet<sup>™</sup></div><h2>${l ? 'Abunəlik müddəti bitib' : 'Sınaq müddəti bitib'}</h2>
+  return `<div class="lk"><div class="brand">Lavanda<sup>™</sup></div><h2>${l ? 'Abunəlik müddəti bitib' : 'Sınaq müddəti bitib'}</h2>
   <p class="muted">${l ? esc(l.n) + ' • bitmə tarixi: ' + dt(l.e).slice(0, 10) : 'Davam etmək üçün lisenziya açarı lazımdır.'}${skew ? '<br>⚠ Telefonun tarixi yanlış ola bilər, düzəldin.' : ''}</p>
   <label style="text-align:left">Lisenziya açarı<textarea id="lk" rows="4" placeholder="LK1...."></textarea></label>
   <button class="btn" onclick="licAct()">Aktivləşdir</button><br><button class="btn gh" onclick="backup()">💾 Məlumatlarımı yüklə (ehtiyat nüsxə)</button>
@@ -762,7 +709,7 @@ function rcHtml(s) {
   ${D ? `<div><span>Endirim</span><span>${money(-D)}</span></div>` : ''}<div><b>CƏMİ</b><b>${money(s.total)}</b></div>${payLines(s).map(([k, v]) => `<div><span>${esc(k)}</span><span>${money(v)}</span></div>`).join('')}
   ${s.pe ? `<div><span>⭐ Qazanılan xal</span><span>+${s.pe}</span></div>` : ''}${s.pu ? `<div><span>⭐ İşlədilən xal</span><span>−${s.pu}</span></div>` : ''}</div>
   ${d ? `<div class="dv"><b>📦 ÇATDIRILMA</b><div>${esc(d.name)}</div><div>${esc(d.phone)}</div><div>${esc(d.addr)}</div>${d.zip ? `<div>Poçt indeksi: <b style="display:inline">${esc(d.zip)}</b></div>` : ''}<div class="dpay">${d.pay === 'cod' ? 'KURYER ALACAQ: ' + money(s.total) : 'ÖDƏNİLİB (online)'}</div></div>` : ''}
-  <small>Qeyri-fiskal qəbz — rəsmi fiskal çek deyil.</small><div class="brand">KassamNet<sup>™</sup></div>
+  <small>Qeyri-fiskal qəbz — rəsmi fiskal çek deyil.</small><div class="brand">Lavanda<sup>™</sup></div>
   ${d ? `<div class="qr">${QR.svg(mapUrl(d)) || '<small>Ünvan QR üçün çox uzundur</small>'}<small>Ünvanı skan edin (xəritə)</small></div>` : ''}</div>`;
 }
 function printReceipt(id) { $('#prn').innerHTML = rcHtml(sales.find(x => x.id === id)); document.body.classList.add('prn'); setTimeout(() => print(), 80); }
@@ -798,10 +745,9 @@ const WD = [[1, 'B.e'], [2, 'Ç.a'], [3, 'Ç'], [4, 'C.a'], [5, 'C'], [6, 'Ş'],
 const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 const promoOn = pr => { const ds = todayStr(); return (!pr.from || ds >= pr.from) && (!pr.to || ds <= pr.to) && (!(pr.wd || []).length || pr.wd.includes(new Date().getDay())); };
 const promoSt = pr => { const ds = todayStr(); return pr.to && ds > pr.to ? 'bitib' : pr.from && ds < pr.from ? 'gözləyir' : promoOn(pr) ? 'aktiv' : 'bu gün deyil'; };
-function bestPromo(p, qty) { try { return bestPromo0(p, qty); } catch (e) { return { d: 0, n: '' }; } }
-function bestPromo0(p, qty) {
+function bestPromo(p, qty) {
   let best = { d: 0, n: '' };
-  (Array.isArray(cfg.promos) ? cfg.promos : []).filter(pr => promoOn(pr) && (pr.pid ? pr.pid === p.id : pr.type === 'pct')).forEach(pr => {
+  (cfg.promos || []).filter(pr => promoOn(pr) && (pr.pid ? pr.pid === p.id : pr.type === 'pct')).forEach(pr => {
     const d = pr.type === 'bogo' ? Math.floor(qty / (pr.x + pr.y)) * pr.y * p.sell : pr.type === 'pct' ? p.sell * qty * pr.v / 100 : Math.max(0, p.sell - pr.v) * qty;
     if (d > best.d) best = { d: r2(d), n: pr.name };
   });
@@ -890,7 +836,7 @@ async function catMake() {
       x.fillStyle = '#6d4fd8'; x.font = '800 48px system-ui,sans-serif'; x.fillText(money(p.sell), cx + 20, cy + 465);
       if (p.stock <= 3) { x.fillStyle = '#d97706'; x.font = '600 26px system-ui,sans-serif'; x.fillText('Son ' + p.stock + ' ədəd', cx + 20, cy + 510); }
     }
-    x.fillStyle = '#716c88'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'KassamNet™', W / 2, H - 40);
+    x.fillStyle = '#716c88'; x.font = '600 30px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText((cfg.phone ? '📞 Sifariş: ' + cfg.phone + '  •  ' : '') + 'Lavanda™', W / 2, H - 40);
     files.push(new File([await toBlob(c)], `kataloq-${pg + 1}.png`, { type: 'image/png' }));
   }
   closeModal(); await shareFiles(files, cfg.shop);
@@ -908,7 +854,7 @@ async function receiptImg(id) {
   line(); row('CƏMİ', money(s.total), 1); payLines(s).forEach(([k, v]) => row(k, money(v))); if (s.pe) row('⭐ Qazanılan xal', '+' + s.pe);
   const d = s.dlv;
   if (d) { y += 8; line(); F(700, 26); x.textAlign = 'left'; x.fillText('📦 ÇATDIRILMA', 30, y); y += 38; [d.name, d.phone, d.addr, d.zip ? 'Poçt indeksi: ' + d.zip : '', d.pay === 'cod' ? 'KURYER ALACAQ: ' + money(s.total) : 'ÖDƏNİLİB (online)'].filter(Boolean).forEach(wr); }
-  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = g; ctr('KassamNet™', 44, 800); x.fillStyle = '#000';
+  y += 10; ctr('Qeyri-fiskal qəbz', 22); const g = x.createLinearGradient(W / 2 - 120, 0, W / 2 + 120, 0); g.addColorStop(0, '#6d4fd8'); g.addColorStop(1, '#9b7bf0'); x.fillStyle = g; ctr('Lavanda™', 44, 800); x.fillStyle = '#000';
   const M = d && QR.make(mapUrl(d));
   if (M) { const n = M.length, px = Math.max(3, Math.floor(300 / (n + 6))), z = (n + 6) * px, ox = (W - z) / 2; x.fillStyle = '#fff'; x.fillRect(ox, y, z, z); x.fillStyle = '#000'; M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 3) * px, y + (j + 3) * px, px, px); })); y += z + 6; ctr('Ünvanı skan edin (xəritə)', 22); }
   const o = document.createElement('canvas'); o.width = W; o.height = Math.ceil(y + 20); o.getContext('2d').drawImage(c, 0, 0);
@@ -982,6 +928,43 @@ async function aiWrite(kind) {
 function aiCopy() { if (navigator.clipboard) navigator.clipboard.writeText($('#ai-w').textContent); toast('Kopyalandı', 'ok'); }
 function aiShare() { const t = $('#ai-w').textContent; if (navigator.share) navigator.share({ text: t }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
 
+/* ---------- Məhsul qalereyası (şəkillər IndexedDB-də) ---------- */
+const idb = typeof __testIdb !== 'undefined' ? __testIdb : (() => {
+  let db; const open = () => db || (db = new Promise((res, rej) => { const r = indexedDB.open('kassa', 1); r.onupgradeneeded = () => r.result.createObjectStore('ph'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (m, f) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('ph', m), q = f(t.objectStore('ph')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)), clear: () => tx('readwrite', s => s.clear()),
+    all: async () => { const d = await open(); return new Promise(res => { const o = {}, c = d.transaction('ph').objectStore('ph').openCursor(); c.onsuccess = () => { const x = c.result; if (x) { o[x.key] = x.value; x.continue(); } else res(o); }; c.onerror = () => res(o); }); } };
+})();
+let formGal = [], galReady = false;
+const resizeImg = (src, max, q, crop) => new Promise(res => {
+  const im = new Image(), u = typeof src === 'string' ? src : URL.createObjectURL(src);
+  im.onload = () => {
+    const c = document.createElement('canvas'); let sx = 0, sy = 0, sw = im.width, sh = im.height;
+    if (crop) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; c.width = c.height = max; } else { const k = Math.min(1, max / Math.max(sw, sh)); c.width = Math.round(sw * k); c.height = Math.round(sh * k); }
+    c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    if (typeof src !== 'string') URL.revokeObjectURL(u);
+    let d = c.toDataURL('image/jpeg', q); if (d.length > 380000 && q > 0.5) d = c.toDataURL('image/jpeg', 0.5); res(d);
+  };
+  im.onerror = () => res(null); im.src = u;
+});
+const thumbOf = d => resizeImg(d, 220, 0.72, true);
+async function pickImg(e) {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  for (const f of fs) { if (formGal.length >= 5) { toast('Ən çox 5 şəkil əlavə etmək olar', 'err'); break; } const u = await resizeImg(f, 800, 0.72, false); if (u) formGal.push(u); }
+  galRender();
+}
+async function galInit(p) {
+  try { const l = []; for (let i = 0; i < (p.np || 0); i++) { const v = await idb.get(p.id + '#' + i); if (v) l.push(v); } formGal = l.length ? l : (p.img ? [p.img] : []); } catch (e) { formGal = p.img ? [p.img] : []; }
+  galReady = true; galRender();
+}
+function galRender() {
+  const g = $('#f-gal'); if (!g) return;
+  g.innerHTML = formGal.map((u, i) => `<div class="gi"><img src="${esc(u)}" alt=""><button type="button" class="gx" onclick="galDel(${i})" aria-label="Sil">✕</button>${i ? `<button type="button" class="gm" onclick="galMain(${i})">Əsas et</button>` : '<span class="gb">Əsas</span>'}</div>`).join('') + (formGal.length < 5 ? `<button type="button" class="ga" onclick="$('#f-img').click()">➕<small>${formGal.length}/5</small></button>` : '');
+}
+function galDel(i) { formGal.splice(i, 1); galRender(); }
+function galMain(i) { formGal.unshift(formGal.splice(i, 1)[0]); galRender(); }
+function aiToDesc() { const t = $('#ai-w').textContent; if (!t || t.startsWith('⏳') || t.startsWith('⚠')) return; $('#f-d').value = t.slice(0, 600); toast('Açıqlama yazıldı', 'ok'); }
+
 /* ---------- Mini mağaza (müştəri linki) ---------- */
 const SHOP_URL = 'https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-shop';
 const shopLink = () => new URL('shop.html?s=' + cfg.shopSlug, location.href).href;
@@ -991,7 +974,7 @@ async function shopCall(body) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'err'); return j;
 }
 const shopErr = e => ({ lic: 'Mini mağaza üçün aktiv lisenziya açarı lazımdır (Parametrlər → Lisenziya).', off: 'İnternet bağlantısı yoxdur.', license: 'Lisenziya düzgün deyil və ya müddəti bitib.',
-  size: 'Məlumat çox böyükdür, məhsul sayını azaldın.', limit: 'Bu gün çox cəhd edildi, sabah yenidən yoxlayın.', toomany: 'Bu lisenziya üçün səhifə limiti dolub.', bad: 'Məlumat düzgün deyil.' }[e.message] || 'Xəta baş verdi, yenidən cəhd edin.');
+  size: 'Məlumat çox böyükdür, məhsul sayını azaldın.', token: 'Səhifə tapılmadı, yenidən dərc edin.', bad: 'Məlumat və ya şəkil düzgün deyil.', limit: 'Bu gün çox cəhd edildi, sabah yenidən yoxlayın.', toomany: 'Bu lisenziya üçün səhifə limiti dolub.', bad: 'Məlumat düzgün deyil.' }[e.message] || 'Xəta baş verdi, yenidən cəhd edin.');
 function shopModal() {
   const l = products.filter(p => p.sell > 0).sort((a, b) => a.name.localeCompare(b.name, 'az'));
   if (!l.length) return toast('Əvvəlcə məhsul əlavə edin', 'err');
@@ -999,40 +982,40 @@ function shopModal() {
   modal(`<h2>🌐 Mini mağaza</h2>
   ${pub ? `<div class="aia" style="word-break:break-all"><b>Müştəri linki:</b><br>${esc(shopLink())}</div><div class="row3"><button class="btn gh" onclick="shopCopy()">📋 Kopyala</button><button class="btn gh" onclick="shopShare()">📤 Paylaş</button><button class="btn gh" onclick="shopQr()">🖨 QR</button></div>`
     : '<small>Müştəri linki açıb məhsulları şəkil və qiymətlə görür, sifarişi WhatsApp ilə sizə göndərir. Məhsulları seçib dərc edin. Mağaza telefonu Parametrlərdə yazılmalıdır.</small>'}
-  <div class="row2"><label>Çatdırılma qiyməti (₼)<input id="sp-dl" type="number" inputmode="decimal" min="0" step="0.01" value="${cfg.dlv || ''}"></label><label>Instagram<input id="sp-ig" placeholder="@hesab" value="${esc(cfg.ig || '')}"></label></div>
-  <label>Kuponlar (hər sətirdə bir kupon: KOD 10% və ya KOD 5₼, sonda minimum məbləğ yaza bilərsiniz)<textarea id="sp-cp" rows="3" placeholder="YAZ10 10%&#10;SALAM 5₼ 30" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--ln);border-radius:12px;background:var(--c);color:var(--t);margin-top:4px">${esc(cfg.cpText || '')}</textarea></label>
-  <button class="btn gh" onclick="ordModal()">🛍 Mini mağaza sifarişləri</button>
   <div class="cl">${l.map(p => `<label class="chk"><input type="checkbox" class="sp" value="${p.id}"${on(p) ? ' checked' : ''}><span class="grow">${esc(p.name)}</span><b>${money(p.sell)}</b></label>`).join('')}</div>
   <div class="row2"><button class="btn gh" onclick="closeModal()">Bağla</button><button class="btn" id="sp-go" onclick="shopPublish()">${pub ? '🔄 Yenilə' : '🚀 Dərc et'}</button></div>
   ${pub ? '<button class="btn er" style="margin-top:8px" onclick="shopDel()">🗑 Linki sil</button>' : ''}
   <small>Stok və qiymət dəyişəndə "Yenilə" basın. Müştəri səhifəsində stok təxminidir.</small>`);
 }
-function tg(p) { const m = {}; sales.forEach(s => (s.items || []).forEach(i => { m[i.id] = (m[i.id] || 0) + i.qty; })); const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (top.includes(p.id)) return 'b'; const c = parseInt(String(p.id).slice(0, -4), 36); return c > 1e12 && Date.now() - c < 14 * 864e5 ? 'n' : ''; }
+const sha256hex = async u => { const b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join(''); };
+function shopPrice(p) {
+  const b = bestPromo(p, 1); if (b.d > 0) return { p: r2(p.sell - b.d), o: p.sell, b: b.n };
+  const g = (cfg.promos || []).find(x => promoOn(x) && x.pid === p.id && x.type === 'bogo');
+  return { p: p.sell, o: 0, b: g ? `${g.x} al ${g.y} pulsuz` : '' };
+}
 async function shopPublish() {
   if (!cfg.phone) return toast('Əvvəlcə Parametrlər → Mağaza bölməsində telefon nömrəsi yazın', 'err');
   const ids = [...document.querySelectorAll('.sp')].filter(e => e.checked).map(e => e.value), sel = ids.map(id => products.find(p => p.id === id)).filter(Boolean);
   if (!sel.length) return toast('Məhsul seçin', 'err'); if (sel.length > 60) return toast('Ən çox 60 məhsul seçə bilərsiniz', 'err');
-  const b = $('#sp-go'); b.disabled = true; b.textContent = '⏳ Göndərilir…';
+  const btn = $('#sp-go'), stat = t => { btn.textContent = t; }; btn.disabled = true; stat('⏳ Hazırlanır…');
   try {
-    const info = { ig: (cfg.ig = $('#sp-ig').value.trim()), dl: (cfg.dlv = r2(parseFloat($('#sp-dl').value) || 0)), cp: [] };
-    cfg.cpText = $('#sp-cp').value;
-    const hs = async d => { const x = d.split(',')[1], u = Uint8Array.from(atob(x), c => c.charCodeAt(0)); return { h: [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(v => v.toString(16).padStart(2, '0')).join(''), d: x }; };
-    const imgs = {}, items = [];
+    const ensure = async () => { if (!cfg.shopSlug) { const r = await shopCall({ act: 'new', wa: waNum(cfg.phone) }); cfg.shopSlug = r.slug; cfg.shopToken = r.token; save(); } };
+    const auth = () => ({ slug: cfg.shopSlug, token: cfg.shopToken });
+    await ensure(); let have;
+    try { have = (await shopCall({ act: 'have', ...auth() })).have; } catch (e) { if (e.message !== 'token') throw e; delete cfg.shopSlug; delete cfg.shopToken; await ensure(); have = []; }
+    const need = new Map(), items = [];
     for (const p of sel) {
-      const g = [];
-      for (const u of [p.big || p.img, ...(p.imgs || [])].filter(Boolean).slice(0, 5)) { const x = await hs(u); imgs[x.h] = x.d; g.push(x.h); }
-      items.push({ n: p.name, p: p.sell, o: p.old > p.sell ? p.old : 0, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, d: p.desc || '', c: p.cat || '', t: tg(p), g: [...new Set(g)] });
+      let us = []; for (let i = 0; i < (p.np || 0); i++) { const v = await idb.get(p.id + '#' + i).catch(() => null); if (v) us.push(v); }
+      if (!us.length && p.img) us = [p.img];
+      const g = []; for (const u of us.slice(0, 5)) { const h = await sha256hex(u); need.set(h, u); g.push(h); }
+      const pr = shopPrice(p); items.push({ n: p.name, p: pr.p, o: pr.o, b: pr.b, s: p.stock > 0, q: p.stock > 0 && p.stock <= 3 ? p.stock : 0, d: p.desc || '', g });
     }
-    const mk = async () => { const r = await shopCall({ act: 'new', wa: waNum(cfg.phone) }); cfg.shopSlug = r.slug; cfg.shopToken = r.token; save(); };
-    if (!cfg.shopSlug || !cfg.shopToken) await mk();
-    const run = async () => {
-      const a = { slug: cfg.shopSlug, token: cfg.shopToken }, have = new Set((await shopCall({ act: 'have', ...a })).have || []), miss = Object.keys(imgs).filter(h => !have.has(h));
-      let k = 0; for (const h of miss) { b.textContent = '⏳ ' + (++k) + '/' + miss.length; await shopCall({ act: 'img', ...a, h, d: imgs[h] }); }
-      info.cp = await cpHash(cfg.cpText, cfg.shopSlug); return shopCall({ act: 'pub', ...a, name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone, info, items });
-    };
-    let r; try { r = await run(); } catch (e) { if (e.message !== 'token') throw e; await mk(); r = await run(); }
-    cfg.shopSlug = r.slug; cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
-  } catch (e) { toast(shopErr(e), 'err'); b.disabled = false; b.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
+    const miss = [...need].filter(([h]) => !have.includes(h)); let k = 0;
+    for (const [h, u] of miss) { stat(`⏳ Şəkillər ${++k}/${miss.length}`); await shopCall({ act: 'img', ...auth(), h, d: u.split(',')[1] }); }
+    stat('⏳ Dərc olunur…');
+    await shopCall({ act: 'pub', ...auth(), name: cfg.shop, wa: waNum(cfg.phone), phone: cfg.phone, info: { about: cfg.about || '', hours: cfg.hours || '', addr: cfg.addr || '', ig: cfg.ig || '' }, items });
+    cfg.shopIds = ids; save(); toast('Mini mağaza dərc olundu', 'ok'); shopModal();
+  } catch (e) { toast(shopErr(e), 'err'); btn.disabled = false; btn.textContent = cfg.shopSlug ? '🔄 Yenilə' : '🚀 Dərc et'; }
 }
 async function shopDel() {
   if (!confirm('Link silinsin? Müştərilər artıq məhsulları görə bilməyəcək.')) return;
@@ -1042,7 +1025,7 @@ async function shopDel() {
 function shopCopy() { if (navigator.clipboard) navigator.clipboard.writeText(shopLink()); toast('Link kopyalandı', 'ok'); }
 function shopShare() { const t = cfg.shop + ' — məhsullarımıza baxın və sifariş verin:'; if (navigator.share) navigator.share({ title: cfg.shop, text: t, url: shopLink() }).catch(() => { }); else open('https://wa.me/?text=' + encodeURIComponent(t + ' ' + shopLink()), '_blank'); }
 function shopQr() {
-  $('#prn').innerHTML = `<div class="qp"><b>${esc(cfg.shop)}</b>${QR.svg(shopLink())}<div>Məhsulları görmək və sifariş vermək üçün skan edin</div><small>KassamNet™</small></div>`;
+  $('#prn').innerHTML = `<div class="qp"><b>${esc(cfg.shop)}</b>${QR.svg(shopLink())}<div>Məhsulları görmək və sifariş vermək üçün skan edin</div><small>Lavanda™</small></div>`;
   document.body.classList.add('prn'); setTimeout(() => print(), 80);
 }
 
@@ -1073,129 +1056,3 @@ if ('serviceWorker' in navigator) {
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(g => { persisted = g; if (view === 'set') rSet(); }).catch(() => { });
 applyCfg(); updNet(); go('sell'); licInit();
-
-/* ---------- İlk açılış bələdçisi ---------- */
-function tour(i = 0) {
-  const S = [['🛒', 'Satış', 'Barkodu skan edin və ya məhsul adını yazın, sonra "Ödənişə keç" basın.'], ['📦', 'Məhsullar', 'Məhsul, şəkil, qiymət və stok burada idarə olunur.'], ['🌐', 'Mini mağaza', 'Məhsulları dərc edib linki müştərilərə göndərin, sifarişlər WhatsApp-a gəlir.'], ['📊', 'Hesabat', 'Satış, mənfəət və gün sonu hesabatı.'], ['⚙️', 'Parametrlər', 'Mağaza adı, telefon, PIN və ehtiyat nüsxə burada. Lisenziya xidməti üçün mağaza adı, telefon və son istifadə tarixi serverə göndərilir.']];
-  if (i >= S.length) { localStorage.setItem('mk_tour', '1'); return closeModal(); }
-  const s = S[i];
-  modal(`<div style="text-align:center"><div style="font-size:52px">${s[0]}</div><h2>${s[1]}</h2><p class="muted">${s[2]}</p><small>${i + 1} / ${S.length}</small></div><div class="row2" style="margin-top:12px"><button class="btn gh" onclick="localStorage.setItem('mk_tour','1');closeModal()">Keç</button><button class="btn" onclick="tour(${i + 1})">${i + 1 < S.length ? 'Növbəti' : 'Başla'}</button></div>`);
-}
-if (!localStorage.getItem('mk_tour')) setTimeout(() => { if (!$('#lock').children.length) tour(); }, 1200);
-
-/* ---------- Lisenziya xidməti: anonim sayğac ---------- */
-const CL_URL = 'https://tlogvearmmuvdluumkfw.supabase.co/functions/v1/kassa-clients';
-function pingSrv() {
-  const k = localStorage.getItem('mk_lic');
-  if (!k || Date.now() - (+localStorage.getItem('mk_ping') || 0) < 6 * 36e5) return;
-  fetch(CL_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-license': k }, body: JSON.stringify({ act: 'ping', shop: cfg.shop, phone: cfg.phone, v: 'v16' }) })
-    .then(r => { if (r.ok) localStorage.setItem('mk_ping', Date.now()); }).catch(() => {});
-}
-setTimeout(pingSrv, 5000);
-
-/* ---------- Səs, animasiya, stok bildirişləri ---------- */
-let AC; const FXON = () => cfg.fx !== false;
-function tone(f, d, t0) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (t0 || 0); o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) { } }
-function fx(k) {
-  if (!FXON()) return;
-  if (k === 'add') { tone(1100, .05); navigator.vibrate && navigator.vibrate(10); return; }
-  tone(660, .1); tone(880, .12, .1); tone(1320, .22, .22); navigator.vibrate && navigator.vibrate([30, 40, 70]);
-  if (!document.getElementById('okfx-css')) { const st = document.createElement('style'); st.id = 'okfx-css'; st.textContent = '#okfx{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;pointer-events:none}#okfx div{width:120px;height:120px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px #16a34a80;animation:okin 1s ease-out forwards}@keyframes okin{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.1);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}'; document.head.appendChild(st); }
-  const e = document.createElement('div'); e.id = 'okfx'; e.innerHTML = '<div><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'; document.body.appendChild(e); setTimeout(() => e.remove(), 1000);
-}
-const LOWAT = () => cfg.low ?? LOW;
-function notify(title, body, tag) {
-  try {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const o = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag, renotify: true };
-    if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r => r.showNotification(title, o)).catch(() => new Notification(title, o)); else new Notification(title, o);
-  } catch (e) { }
-}
-async function notifAsk() {
-  if (!('Notification' in window)) return toast('Bu cihaz bildirişi dəstəkləmir', 'err');
-  const r = await Notification.requestPermission();
-  toast(r === 'granted' ? 'Bildirişlər açıldı' : 'Bildiriş icazəsi verilmədi', r === 'granted' ? 'ok' : 'err');
-  if (r === 'granted') notify('KassamNet', 'Bildirişlər işləyir ✓', 'test');
-  rSet();
-}
-function lowCheck(before) {
-  const L = LOWAT();
-  products.filter(p => before[p.id] > L && p.stock <= L).forEach(p => notify(p.stock <= 0 ? 'Stok bitdi' : 'Stok azdır', p.stock <= 0 ? p.name + ': qalmayıb' : p.name + ': ' + p.stock + ' ədəd qalıb', 'low-' + p.id));
-}
-function lowDaily() {
-  const L = LOWAT(), n = products.filter(p => p.stock <= L).length, d = new Date().toDateString();
-  if (!n || localStorage.getItem('mk_lowd') === d || !('Notification' in window) || Notification.permission !== 'granted') return;
-  notify('Stok xəbərdarlığı', n + ' məhsulun stoku azdır', 'low-daily'); localStorage.setItem('mk_lowd', d);
-}
-setTimeout(lowDaily, 6000);
-
-/* ---------- Müştəri kartı (QR) ---------- */
-function custBadge() {
-  const c = loy.cid && customers.find(x => x.id === loy.cid); if (!c) return; const b = bal(c.id);
-  $('#cartl').insertAdjacentHTML('afterbegin', `<div class="card item" style="border:1.5px solid var(--p)"><div class="grow"><b>💳 ${esc(c.name)}</b><small>${c.pts || 0} xal${PV() > 0 ? ' · ' + money((c.pts || 0) * PV()) : ''}${b > 0 ? ' · borc ' + money(b) : ''}</small></div><button class="btn gh" style="width:auto;padding:6px 12px" onclick="loy = { cid: '', use: 0, ph: '', nf: false }; rCart()">✕</button></div>`);
-}
-function custCard(id) {
-  const c = customers.find(x => x.id === id); if (!c) return;
-  modal(`<div style="background:linear-gradient(135deg,#14111f,#6d4fd8);color:#fff;border-radius:20px;padding:18px;text-align:center"><div style="font-weight:800;font-size:18px">${esc(cfg.shop)}</div><small style="opacity:.8">Sadiqlik kartı</small><div style="background:#fff;border-radius:14px;padding:12px;margin:14px auto;width:210px">${QR.svg('KN1|' + id)}</div><b style="font-size:17px">${esc(c.name)}</b><div style="opacity:.8">${esc(c.phone || '')}</div></div>
-  <div class="row2" style="margin-top:12px"><button class="btn gh" onclick="custView('${id}')">Geri</button><button class="btn" onclick="cardShare('${id}')">📤 Paylaş</button></div>`);
-}
-async function cardShare(id) {
-  const c = customers.find(x => x.id === id), M = QR.make('KN1|' + id); if (!c || !M) return;
-  const W = 600, H = 380, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#14111f'); g.addColorStop(1, '#6d4fd8'); x.fillStyle = g; rr(x, 0, 0, W, H, 28); x.fill();
-  x.fillStyle = '#fff'; x.font = '800 34px sans-serif'; x.fillText(fitText(x, cfg.shop, 330), 36, 70);
-  x.font = '500 20px sans-serif'; x.globalAlpha = .8; x.fillText('Sadiqlik kartı', 36, 102); x.globalAlpha = 1;
-  x.font = '700 30px sans-serif'; x.fillText(fitText(x, c.name, 330), 36, 290); x.font = '500 22px sans-serif'; x.fillText(c.phone || '', 36, 326);
-  const n = M.length, px = Math.floor(260 / (n + 4)), z = (n + 4) * px, ox = W - z - 30, oy = (H - z) / 2;
-  x.fillStyle = '#fff'; rr(x, ox, oy, z, z, 16); x.fill(); x.fillStyle = '#000';
-  M.forEach((r, j) => r.forEach((v, k) => { if (v) x.fillRect(ox + (k + 2) * px, oy + (j + 2) * px, px, px); }));
-  const b = await toBlob(cv); if (b) shareFiles([new File([b], 'kart.png', { type: 'image/png' })], cfg.shop + ' sadiqlik kartı');
-}
-
-/* ---------- Kuponlar və mini mağaza sifarişləri ---------- */
-async function cpHash(text, slug) {
-  const out = [];
-  for (const ln of String(text || '').split('\n')) {
-    const m = ln.trim().match(/^(\S+)\s+(\d+(?:[.,]\d+)?)\s*(%|₼|azn)?(?:\s+(\d+(?:[.,]\d+)?))?$/i); if (!m) continue;
-    const v = parseFloat(m[2].replace(',', '.')), mn = m[4] ? parseFloat(m[4].replace(',', '.')) : 0, a = m[3] && m[3] !== '%'; if (!(v > 0)) continue;
-    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(slug + ':' + m[1].toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join('');
-    out.push({ h, t: a ? 'a' : 'p', v: a ? v : Math.min(v, 100), m: mn });
-  }
-  return out.slice(0, 10);
-}
-let ORD = [];
-async function ordFetch() {
-  if (!cfg.shopSlug || !cfg.shopToken || !navigator.onLine || !localStorage.getItem('mk_lic')) return;
-  try {
-    const r = await shopCall({ act: 'orders', slug: cfg.shopSlug, token: cfg.shopToken }), before = ORD.filter(o => o.status === 'new').length;
-    ORD = r.orders || []; const n = ORD.filter(o => o.status === 'new').length, last = +localStorage.getItem('mk_ordn') || 0;
-    if (n > last) notify('Yeni sifariş', (n - last) + ' yeni mini mağaza sifarişi', 'ord');
-    localStorage.setItem('mk_ordn', n); if (n !== before && view === 'sell') rCart();
-  } catch (e) { }
-}
-function ordBadge() {
-  const n = ORD.filter(o => o.status === 'new').length; if (!n) return;
-  $('#cartl').insertAdjacentHTML('afterbegin', `<div class="card item" onclick="ordModal()" style="border:1.5px solid var(--p);cursor:pointer"><div class="grow"><b>🛍 ${n} yeni mini mağaza sifarişi</b><small>Baxmaq üçün toxunun</small></div></div>`);
-}
-async function ordModal() {
-  await ordFetch(); const L = { new: 'Yeni', seen: 'Baxılıb', done: 'Satışa çevrilib', cancel: 'Ləğv edilib' };
-  modal(`<h2>Mini mağaza sifarişləri</h2>${ORD.length ? ORD.map(o => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o.cname)}</b><small>${new Date(o.created_at).toLocaleString('az')}</small></div><small>${o.phone ? '📞 ' + esc(o.phone) : ''}${o.addr ? ' · 📍 ' + esc(o.addr) : ''}</small><div style="margin:6px 0">${(o.items || []).map(i => esc(i.n) + ' ×' + i.q).join(', ')}</div>${o.note ? `<small>💬 ${esc(o.note)}</small>` : ''}<div><b>${money(o.total)}</b>${o.coupon ? ` <small>· kupon: ${esc(o.coupon)}</small>` : ''} <small>· ${L[o.status] || o.status}</small></div>${o.status === 'done' || o.status === 'cancel' ? '' : `<div class="row2" style="margin-top:8px"><button class="btn" onclick="ordConv('${o.id}')">🛒 Səbətə at</button><button class="btn gh" onclick="ordSt('${o.id}','cancel')">Ləğv</button></div>`}</div>`).join('') : '<p class="muted">Hələ sifariş yoxdur</p>'}<button class="btn gh" onclick="closeModal()">Bağla</button>`);
-  const nw = ORD.filter(o => o.status === 'new'); nw.forEach(o => { o.status = 'seen'; shopCall({ act: 'ordset', slug: cfg.shopSlug, token: cfg.shopToken, id: o.id, st: 'seen' }).catch(() => { }); });
-  if (nw.length) { localStorage.setItem('mk_ordn', 0); if (view === 'sell') rCart(); }
-}
-function ordSt(id, st, quiet) {
-  const o = ORD.find(x => x.id === id); if (o) o.status = st;
-  shopCall({ act: 'ordset', slug: cfg.shopSlug, token: cfg.shopToken, id, st }).catch(() => { });
-  if (!quiet) ordModal();
-}
-function ordConv(id) {
-  const o = ORD.find(x => x.id === id); if (!o) return; const miss = [];
-  (o.items || []).forEach(i => {
-    const p = products.find(x => x.name.trim().toLowerCase() === String(i.n).trim().toLowerCase()); if (!p) return miss.push(i.n);
-    addToCart(p); const c = cart.find(x => x.id === p.id); if (c) c.qty = Math.min(i.q, p.stock); if (p.stock < i.q) miss.push(i.n + ' (stok: ' + p.stock + ')');
-  });
-  ordSt(id, 'done', true); closeModal(); go('sell'); rCart();
-  toast(miss.length ? 'Tapılmadı və ya stok azdır: ' + miss.join(', ') : 'Sifariş səbətə əlavə olundu', miss.length ? 'err' : 'ok');
-}
-setTimeout(ordFetch, 7000); setInterval(ordFetch, 45000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) ordFetch(); });
